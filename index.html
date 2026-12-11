@@ -619,6 +619,14 @@ renderer.setAnimationLoop(now => {
     panoBall.material.opacity = k;
     if (k >= 1) { panoFade = null; K.group.visible = false; if (houseRoot) houseRoot.visible = false; }   // hemat kerja GPU di balik panorama
   }
+  // kamera tidak boleh masuk ke bawah tanah atau laut: bila terlalu rendah, angkat ke atas permukaan
+  if (!panoName) {
+    const gy = K.surfaceY(camera.position);
+    if (gy !== null && camera.position.y < gy + 1.2) {
+      camera.position.y = gy + 1.2;
+      if (!fly && !intro) camera.lookAt(controls.target);
+    }
+  }
   const dHome = camera.position.distanceTo(HOUSE_C);
   marker.visible = !looking && !intro && dHome > 55;
   marker.scale.setScalar(Math.min(60, Math.max(1.5, dHome / 26)));

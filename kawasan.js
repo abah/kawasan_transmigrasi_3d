@@ -32,8 +32,39 @@ export function buildKawasan(THREE, DATA) {
     const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2600 / 7, 2000 / 7);
     return t;
   }
+  // peta ketinggian lahan (dibaca dari mesh lahan buatan Blender), untuk menjaga kamera tetap di atas tanah
+  const GRID = { fine: { x0: -650, z0: -420, step: 6.5, nx: 201, nz: 167, h: null }, coarse: { x0: -1300, z0: -750, step: 20, nx: 131, nz: 101, h: null } };
+  function fillGrid(g, mesh) {
+    g.h = new Float32Array(g.nx * g.nz).fill(NaN);
+    const p = mesh.geometry.attributes.position, v = new THREE.Vector3();
+    for (let i = 0; i < p.count; i++) {
+      v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld);
+      const ix = Math.round((v.x - g.x0) / g.step), iz = Math.round((v.z - g.z0) / g.step);
+      if (ix >= 0 && ix < g.nx && iz >= 0 && iz < g.nz) g.h[iz * g.nx + ix] = v.y;
+    }
+  }
+  function sample(g, x, z) {
+    if (!g.h) return NaN;
+    const fx = (x - g.x0) / g.step, fz = (z - g.z0) / g.step;
+    if (fx < 0 || fz < 0 || fx > g.nx - 1 || fz > g.nz - 1) return NaN;
+    const ix = Math.min(g.nx - 2, Math.floor(fx)), iz = Math.min(g.nz - 2, Math.floor(fz)), tx = fx - ix, tz = fz - iz;
+    const a = g.h[iz * g.nx + ix], b = g.h[iz * g.nx + ix + 1], c = g.h[(iz + 1) * g.nx + ix], d = g.h[(iz + 1) * g.nx + ix + 1];
+    return Math.max(a, b, c, d) * 0 + (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+  }
+  const _loc = new THREE.Vector3();
+  // tinggi permukaan (tanah atau laut) di bawah sebuah titik dunia, dalam koordinat dunia; null bila lahan belum dimuat
+  function surfaceY(world) {
+    if (!GRID.coarse.h && !GRID.fine.h) return null;
+    _loc.copy(world); group.worldToLocal(_loc);
+    let h = sample(GRID.fine, _loc.x, _loc.z);
+    if (Number.isNaN(h)) h = sample(GRID.coarse, _loc.x, _loc.z);
+    if (Number.isNaN(h)) h = SEA_Y;
+    return Math.max(h, SEA_Y) + group.position.y;
+  }
   function addModel(scene) {
     const grain = grainTexture();
+    scene.updateMatrixWorld(true);
+    scene.traverse(o => { if (o.isMesh && o.name === 'Lahan') fillGrid(GRID.fine, o); if (o.isMesh && o.name === 'Lahan_Luar') fillGrid(GRID.coarse, o); });
     scene.traverse(o => {
       if (!o.isMesh) return;
       o.receiveShadow = /^(Lahan|Jalan)/.test(o.name);
@@ -156,6 +187,6 @@ export function buildKawasan(THREE, DATA) {
   place();
   function setHome(i) { showAt(homeIdx); homeIdx = i; hideHome(); place(); }
 
-  return { group, doneList, total: doneList.length + shellList.length, useDetailed, setHome, addModel, addPlants, get pick() { return pick; }, get homeIdx() { return homeIdx; },
+  return { group, doneList, total: doneList.length + shellList.length, useDetailed, setHome, addModel, addPlants, surfaceY, get pick() { return pick; }, get homeIdx() { return homeIdx; },
     toWorld: (x, y, z) => group.localToWorld(new THREE.Vector3(x, y, z)) };
 }
