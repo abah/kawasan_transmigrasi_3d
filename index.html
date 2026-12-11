@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumah Transmigrasi 3D</title>
+<meta name="claude:search" content="Penampil 3D interaktif sebuah rumah transmigrasi beratap seng biru dengan lisplang kuning dan menara air bertandon merah, lengkap dengan bagian dalamnya, di tengah kawasan permukiman tepi laut berisi ratusan rumah serupa, jalan melengkung, bukit, sabuk mangrove dan pulau bakau. Mode Kawasan untuk melihat seluruh permukiman dari udara dan mengetuk rumah untuk mendekat; mode Eksterior untuk memutar rumah dari luar; ada animasi masuk seperti peta jalan 3D, dari udara turun ke depan rumah lalu berjalan masuk lewat pintu; mode Interior untuk membuka atap, melihat denah, lalu masuk ke ruang tamu, kamar, dan kamar mandi sambil melihat sekeliling lewat panorama 360 derajat hasil render realistis. Tampilan maket arsitektur satu layar, cocok dibuka di ponsel.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
+<style>
+/* Tata letak: kanvas 3D sepenuh layar; judul di kiri atas, kontrol sudut pandang di bawah, panel ukuran lipat di kanan atas. */
+:root{
+  --panel:#f6f8fbee; --ink:#14263a; --muted:#52657a; --line:#c9d4e0;
+  --accent:#0d5fa8; --accent-ink:#ffffff; --gold:#b97a06;
+  --display:"Barlow Condensed","Arial Narrow",sans-serif; --body:"Barlow",system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --panel:#10202fee; --ink:#e8f0f8; --muted:#9db0c4; --line:#2c4257; --accent:#4aa3ea; --accent-ink:#06182a; --gold:#f0b63a;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --panel:#10202fee; --ink:#e8f0f8; --muted:#9db0c4; --line:#2c4257; --accent:#4aa3ea; --accent-ink:#06182a; --gold:#f0b63a;}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{height:100%;margin:0}
+body{background:#bcd9f2;color:var(--ink);font-family:var(--body);font-size:15px;line-height:1.4;overflow:hidden}
+button{font:inherit;color:inherit}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+</style>
+</head>
+<body>
+
+<style>
+#stage{position:absolute;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+#status{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;font-weight:500;color:#14263a;pointer-events:none}
+#status span{background:#ffffffd9;padding:10px 16px;border-radius:8px;max-width:34ch}
+</style>
+<div id="stage" aria-label="Tampilan 3D rumah. Seret untuk memutar."></div>
+<div id="status"><span id="statusText">Memuat model 3D…</span></div>
+
+<style>
+.head{position:absolute;top:12px;left:16px;right:16px;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.head>*{pointer-events:none}
+.head .row{display:flex;gap:10px;justify-content:space-between;align-items:flex-start}
+.head .row>*{pointer-events:auto}
+.title{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:6px;padding:8px 12px;min-width:0}
+.title h1{font-family:var(--display);font-size:22px;line-height:1.05;margin:0;letter-spacing:.02em;text-transform:uppercase}
+.title p{margin:3px 0 0;color:var(--muted);font-size:13px}
+details.dims{background:var(--panel);border:1px solid var(--line);border-radius:6px;max-width:min(260px,62vw);font-size:13px;flex:none}
+details.dims summary{cursor:pointer;padding:8px 12px;font-weight:600;list-style:none;white-space:nowrap}
+details.dims summary::-webkit-details-marker{display:none}
+details.dims summary::after{content:" ▾";color:var(--muted)}
+details.dims[open] summary::after{content:" ▴"}
+.dims dl{margin:0;padding:0 12px 6px;display:grid;grid-template-columns:1fr auto;gap:4px 12px}
+.dims dt{color:var(--muted)}
+.dims dd{margin:0;font-variant-numeric:tabular-nums;font-weight:500;text-align:right}
+.dims small{display:block;padding:6px 12px 10px;color:var(--muted);border-top:1px solid var(--line)}
+.modes{align-self:flex-start;display:flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px;pointer-events:auto}
+.modes button{border:0;background:transparent;border-radius:999px;padding:8px 14px;min-height:38px;cursor:pointer;font-weight:600;font-size:14px}
+.modes button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.play{align-self:flex-start;pointer-events:auto;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 16px;min-height:38px;cursor:pointer;font-weight:600;font-size:14px}
+body.intro .modes,body.intro .play,body.intro details.dims{display:none}
+</style>
+<div class="head">
+  <div class="row">
+    <div class="title">
+      <h1>Rumah Transmigrasi 3D</h1>
+      <p id="hint">Seret untuk memutar, cubit untuk zoom. Ketuk rumah untuk mendekat; penanda kuning adalah rumah terpilih.</p>
+    </div>
+    <details class="dims">
+      <summary>Ukuran</summary>
+      <dl>
+        <dt>Badan rumah</dt><dd>6,0 × 7,0 m</dd>
+        <dt>Tinggi dinding</dt><dd>3,0 m</dd>
+        <dt>Tinggi lantai</dt><dd>0,3 m</dd>
+        <dt>Tinggi atap</dt><dd>2,1 m</dd>
+        <dt>Ruang tamu</dt><dd>3,1 × 6,8 m</dd>
+        <dt>Kamar depan</dt><dd>2,6 × 3,2 m</dd>
+        <dt>Kamar belakang</dt><dd>2,6 × 3,4 m</dd>
+        <dt>Kamar mandi</dt><dd>1,3 × 1,6 m</dd>
+        <dt>Menara air</dt><dd>2,6 m</dd>
+      <dt>Tinggi tapak rumah</dt><dd>0–31 m dpl</dd>
+      </dl>
+      <small>Kawasan dibangun di Blender sebagai adaptasi dari foto udara, bukan peta terukur: letak jalan, jumlah rumah, dan ketinggian lahan hanya mendekati. Ukuran rumah estimasi dari foto dan cuplikan video, bukan gambar kerja. Pembagian ruang disimpulkan dari satu cuplikan ruang tamu dan letak pintu-jendela.</small>
+    </details>
+  </div>
+  <div class="modes" role="group" aria-label="Mode tampilan">
+    <button type="button" id="modeKaw" aria-pressed="true">Kawasan</button>
+    <button type="button" id="modeExt" aria-pressed="false">Eksterior</button>
+    <button type="button" id="modeInt" aria-pressed="false">Interior</button>
+  </div>
+  <button type="button" id="play" class="play">▶ Masuk ke rumah terpilih</button>
+</div>
+
+<style>
+.dock{position:absolute;left:16px;right:16px;bottom:14px;display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none}
+.dock>*{pointer-events:auto}
+#pick{background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:5px 14px;font-weight:600;font-size:14px;visibility:hidden}
+#pick.on{visibility:visible}
+.bar{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px;max-width:100%}
+.bar[hidden]{display:none}
+.bar button{border:1px solid var(--line);background:transparent;border-radius:6px;padding:8px 11px;min-height:40px;cursor:pointer;font-weight:500;font-size:14px}
+.bar button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.bar .sep{width:1px;background:var(--line);margin:4px 2px}
+#skip{display:none;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:10px 22px;min-height:42px;cursor:pointer;font-weight:600;font-size:15px}
+body.intro #skip{display:block}
+body.intro .bar,body.intro #pick{display:none}
+</style>
+<div class="dock">
+  <div id="pick" role="status" aria-live="polite">&nbsp;</div>
+  <button type="button" id="skip">Lewati animasi</button>
+  <div class="bar" id="barKaw" role="group" aria-label="Sudut pandang kawasan">
+    <button type="button" data-go="kfoto" aria-pressed="true">Seperti foto udara</button>
+    <button type="button" data-go="kpeta" aria-pressed="false">Peta dari atas</button>
+    <button type="button" data-go="klaut" aria-pressed="false">Dari laut</button>
+    <button type="button" data-go="kbukit" aria-pressed="false">Bukit</button>
+    <button type="button" data-go="kair" aria-pressed="false">Instalasi air</button>
+    <button type="button" data-go="foto" aria-pressed="false">Rumah terpilih</button>
+  </div>
+  <div class="bar" id="barExt" role="group" aria-label="Sudut pandang luar" hidden>
+    <button type="button" data-go="foto" aria-pressed="false">Depan-kiri</button>
+    <button type="button" data-go="depan" aria-pressed="false">Depan</button>
+    <button type="button" data-go="kanan" aria-pressed="false">Kanan</button>
+    <button type="button" data-go="belakang" aria-pressed="false">Belakang</button>
+    <button type="button" data-go="atas" aria-pressed="false">Atas</button>
+    <button type="button" data-go="menara" aria-pressed="false">Menara air</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" id="spin" aria-pressed="false">Putar otomatis</button>
+  </div>
+  <div class="bar" id="barInt" role="group" aria-label="Ruangan" hidden>
+    <button type="button" data-go="denah" aria-pressed="false">Denah (atap dibuka)</button>
+    <button type="button" data-go="teras" aria-pressed="false">Teras</button>
+    <button type="button" data-go="tamu" aria-pressed="false">Ruang tamu</button>
+    <button type="button" data-go="tamu2" aria-pressed="false">Dekat pintu</button>
+    <button type="button" data-go="kamar1" aria-pressed="false">Kamar depan</button>
+    <button type="button" data-go="kamar2" aria-pressed="false">Kamar belakang</button>
+    <button type="button" data-go="mandi" aria-pressed="false">Kamar mandi</button>
+    <span class="sep" aria-hidden="true"></span>
+    <button type="button" id="real" aria-pressed="true">Foto realistis</button>
+  </div>
+</div>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import MODEL_B64 from './model.js';
+import { buildKawasan } from './kawasan.js';
+import KAW_DATA from './kawasan-data.js';
+import KAW_B64 from './kawasan-model.js';
+import TAN_B64 from './tanaman-model.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+const $ = id => document.getElementById(id);
+const stage = $('stage'), statusBox = $('status'), statusText = $('statusText'), pick = $('pick'), hint = $('hint');
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+} catch (e) {
+  statusText.textContent = 'Perangkat ini tidak bisa menampilkan 3D (WebGL tidak aktif). Coba buka di browser lain.';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+stage.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const HORIZON = new THREE.Color(0xd3dbe0);
+scene.fog = new THREE.Fog(HORIZON, 450, 4600);
+scene.add(new THREE.Mesh(
+  new THREE.SphereGeometry(5000, 24, 12),
+  new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false, fog: false,
+    uniforms: { top: { value: new THREE.Color(0x8fb3d8) }, bottom: { value: HORIZON } },
+    vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 p; void main(){ float h = clamp(normalize(p).y, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h, 0.55)), 1.0); }'
+  })
+));
+
+const K = buildKawasan(THREE, KAW_DATA);
+scene.add(K.group);
+scene.add(new THREE.HemisphereLight(0xe4eef8, 0xc9b79e, 1.4));
+const sun = new THREE.DirectionalLight(0xfff0d8, 2.45);
+sun.position.set(-11, 16, 12);
+sun.target.position.set(-1, 0, -3.5);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 50 });
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 0.03;
+scene.add(sun, sun.target);
+const SUN_LOCAL = new THREE.Vector3(-11, 16, 12);   // arah matahari dalam kerangka kawasan
+let sunYaw0 = null;
+function aimSun() {
+  if (sunYaw0 === null) sunYaw0 = K.group.rotation.y;
+  sun.position.copy(SUN_LOCAL).applyAxisAngle(new THREE.Vector3(0, 1, 0), K.group.rotation.y - sunYaw0).add(sun.target.position);
+}
+// lampu ruangan (tanpa bayangan) supaya bagian dalam terbaca
+[[1.3, 2.7, -3.2, 14], [-1.6, 2.6, -1.7, 8], [-1.6, 2.6, -5.1, 8], [2.2, 2.5, -6.0, 4]].forEach(([x, y, z, i]) => {
+  const l = new THREE.PointLight(0xfff1dc, i, 9, 1.6); l.position.set(x, y, z); scene.add(l);
+});
+
+aimSun();
+const camera = new THREE.PerspectiveCamera(42, 1, 0.08, 9000);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.autoRotateSpeed = 1.2;
+
+// Koordinat: Blender (x, y, z) -> three (x, z, -y); depan rumah menghadap +z. Lantai rumah di y = 0.3.
+const HOME = [0, 1.9, -3.2], EYE = 1.8;
+const kv = (p, t) => ({ mode: 'kaw', k: [p, t] });   // koordinat kawasan, diubah ke dunia saat dipakai
+const VIEWS = {
+  kfoto:    kv([50, 350, 700], [0, 12, -60]),
+  kpeta:    kv([0, 1350, 110], [0, 0, 100]),
+  klaut:    kv([180, 170, -980], [0, 0, 0]),
+  kbukit:   kv([-470, 125, 600], [-150, 25, 150]),
+  kair:     kv([585, 95, 480], [440, 22, 340]),
+  foto:     { mode: 'ext', pos: [-9.5, 2.6, 10.5], tgt: HOME },
+  depan:    { mode: 'ext', pos: [0.8, 2.4, 13.5], tgt: HOME },
+  kanan:    { mode: 'ext', pos: [16, 3.2, -3.5], tgt: HOME },
+  belakang: { mode: 'ext', pos: [2.5, 4.5, -21], tgt: HOME },
+  atas:     { mode: 'ext', pos: [0, 25, -3.1], tgt: [0, 0, -3.2] },
+  menara:   { mode: 'ext', pos: [-11.5, 3.2, -0.5], tgt: [-6.6, 2.1, -6] },
+  denah:    { mode: 'int', pos: [4.5, 13.5, 5.5], tgt: [0, 0.8, -3.4], roof: false },
+  teras:    { mode: 'int', look: true, pano: 'teras',  label: 'Teras',                   pos: [0.9, EYE, 3.4],    tgt: [0.6, 1.7, 0] },
+  tamu:     { mode: 'int', look: true, pano: 'tamu',   label: 'Ruang tamu',              pos: [0.5, EYE, -3.6],   tgt: [2.2, 1.3, -1.2] },
+  tamu2:    { mode: 'int', look: true, pano: 'tamu2',  label: 'Ruang tamu, dekat pintu', pos: [0.6, EYE, -1.2],   tgt: [1.5, 1.45, -5.2] },
+  kamar1:   { mode: 'int', look: true, pano: 'kamar1', label: 'Kamar depan',             pos: [-1.5, EYE, -1.8],  tgt: [-2.2, 1.6, -0.2] },
+  kamar2:   { mode: 'int', look: true, pano: 'kamar2', label: 'Kamar belakang',          pos: [-1.5, EYE, -5.1],  tgt: [-2.0, 1.6, -6.9] },
+  mandi:    { mode: 'int', look: true, pano: 'mandi',  label: 'Kamar mandi',             pos: [2.25, EYE, -6.1],  tgt: [2.0, 1.6, -5.0] }
+};
+const HINTS = {
+  kaw: 'Seret untuk memutar, cubit untuk zoom. Ketuk rumah untuk mendekat; penanda kuning adalah rumah terpilih.',
+  orbit: 'Seret untuk memutar, cubit untuk zoom, ketuk bagian untuk namanya.',
+  look: 'Seret untuk melihat sekeliling. Ketuk lantai untuk berpindah tempat.',
+  pano: 'Seret untuk melihat sekeliling. Pilih ruangan di bawah untuk berpindah.'
+};
+const LOOK_DIST = 0.05;
+let looking = false, fly = null, mode = 'kaw';
+
+function applyConstraints(look) {
+  looking = look;
+  controls.enableZoom = !look;
+  controls.enablePan = !look;
+  controls.rotateSpeed = look ? -0.45 : 1;
+  controls.minDistance = look ? LOOK_DIST : (mode === 'kaw' ? 25 : 3);
+  controls.maxDistance = look ? LOOK_DIST : (mode === 'kaw' ? 2400 : 70);
+  controls.minPolarAngle = look ? Math.PI * 0.18 : 0;
+  controls.maxPolarAngle = look ? Math.PI * 0.82 : Math.PI / 2 - 0.03;
+  hint.textContent = look ? HINTS.look : (mode === 'kaw' ? HINTS.kaw : HINTS.orbit);
+  setFov();
+}
+// tujuan kamera; untuk mode "melihat sekeliling" target diletakkan 5 cm di depan mata
+function destination(pos, tgt, look) {
+  const p = new THREE.Vector3(...pos), t = new THREE.Vector3(...tgt);
+  if (look) { const dir = t.clone().sub(p).normalize().multiplyScalar(LOOK_DIST); t.copy(p).add(dir); }
+  return { p, t };
+}
+function flyTo(p, t, look, instant, after) {
+  if (look && !looking) {
+    // pindahkan dulu target ke depan mata supaya arah pandang tidak melompat
+    const dir = controls.target.clone().sub(camera.position).normalize();
+    controls.target.copy(camera.position).add(dir.multiplyScalar(LOOK_DIST));
+  }
+  const end = () => { camera.position.copy(p); controls.target.copy(t); applyConstraints(look); controls.enabled = true; controls.update(); fly = null; if (after) after(); };
+  if (instant || reduceMotion) { end(); return; }
+  controls.enabled = false;
+  const t0 = controls.target.clone();
+  // saat keluar dari ruangan, arahkan pandangan ke target baru secara bertahap
+  const dur = Math.min(2600, 900 + camera.position.distanceTo(p) * 2.2);
+  fly = { p0: camera.position.clone(), t0, p1: p, t1: t, start: performance.now(), dur, end };
+}
+
+const goButtons = [...document.querySelectorAll('[data-go]')];
+function setPressed(name) { goButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.go === name))); }
+function setMode(m) {
+  mode = m;
+  for (const [k, id] of [['kaw', 'Kaw'], ['ext', 'Ext'], ['int', 'Int']]) {
+    $('mode' + id).setAttribute('aria-pressed', String(m === k));
+    $('bar' + id).hidden = m !== k;
+  }
+}
+function go(name, instant) {
+  const v = VIEWS[name];
+  endIntroState();
+  hidePano();
+  setMode(v.mode);
+  setPressed(name);
+  setRoof(v.roof !== false);
+  if (v.look || v.mode === 'int') stopSpin();
+  clearPick();
+  if (v.label) { pick.textContent = v.label; pick.classList.add('on'); }
+  const { p, t } = v.k ? destination(K.toWorld(...v.k[0]).toArray(), K.toWorld(...v.k[1]).toArray(), false) : destination(v.pos, v.tgt, !!v.look);
+  flyTo(p, t, !!v.look, instant, v.pano && realOn ? () => showPano(v.pano) : null);
+}
+goButtons.forEach(b => b.addEventListener('click', () => go(b.dataset.go)));
+$('modeKaw').addEventListener('click', () => go('kfoto'));
+$('modeExt').addEventListener('click', () => go('foto'));
+$('modeInt').addEventListener('click', () => go('denah'));
+controls.addEventListener('start', () => { if (!looking) setPressed(null); });
+
+const spin = $('spin');
+function stopSpin() { controls.autoRotate = false; spin.setAttribute('aria-pressed', 'false'); }
+spin.addEventListener('click', () => {
+  controls.autoRotate = !controls.autoRotate;
+  spin.setAttribute('aria-pressed', String(controls.autoRotate));
+});
+
+// ---------- animasi masuk: dari udara turun ke jalan, berjalan ke teras, pintu terbuka, masuk ----------
+const doorPivot = new THREE.Group();
+let doorAmt = 0, doorTarget = 0, intro = null, lastNow = 0;
+const KEYS = [   // [detik, posisi kamera, titik yang dilihat]
+  [0.0,  [-70, 95, 120],    [0, 1.5, -3]],
+  [3.2,  [-13, 13, 24],     [0, 1.8, -3]],
+  [5.8,  [0.2, 2.0, 12.5],  [0.5, 1.8, 0]],
+  [8.6,  [0.58, EYE, 2.6],  [0.58, 1.7, -1]],
+  [10.2, [0.58, EYE, -0.5], [0.9, 1.6, -4]],
+  [12.8, [0.5, EYE, -3.6],  [2.2, 1.3, -1.2]]
+];
+const INTRO_LEN = KEYS[KEYS.length - 1][0];
+let posCurve, tgtCurve;
+function buildCurves(p0, t0) {
+  const P = KEYS.map(k => new THREE.Vector3(...k[1])), T = KEYS.map(k => new THREE.Vector3(...k[2]));
+  if (p0) { P[0].copy(p0); T[0].copy(t0); }
+  posCurve = new THREE.CatmullRomCurve3(P, false, 'catmullrom', 0.35);
+  tgtCurve = new THREE.CatmullRomCurve3(T, false, 'catmullrom', 0.35);
+}
+buildCurves();
+function introPose(sec) {
+  const tt = Math.min(Math.max(sec, 0), INTRO_LEN);
+  let i = 0;
+  while (i < KEYS.length - 2 && tt > KEYS[i + 1][0]) i++;
+  let f = (tt - KEYS[i][0]) / (KEYS[i + 1][0] - KEYS[i][0]);
+  if (i === 0) f = f * f * (2 - f);                              // mulai pelan
+  if (i === KEYS.length - 2) f = 1 - (1 - f) * (1 - f);           // berhenti pelan
+  const u = (i + f) / (KEYS.length - 1);
+  camera.position.copy(posCurve.getPoint(u));
+  camera.lookAt(tgtCurve.getPoint(u));
+  // sudut pandang melebar ketika sudah setinggi mata
+  const portrait = stage.clientWidth < stage.clientHeight;
+  const k = Math.min(1, Math.max(0, (tt - 4.5) / 2.5));
+  camera.fov = (portrait ? 62 : 46) + ((portrait ? 88 : 62) - (portrait ? 62 : 46)) * k;
+  camera.updateProjectionMatrix();
+  doorTarget = tt > 6.6 ? 1 : 0;
+}
+function playIntro() {
+  fly = null;
+  hidePano();
+  stopSpin();
+  clearPick();
+  setRoof(true);
+  if (reduceMotion) { finishIntro(); return; }
+  // mulai dari posisi kamera saat ini bila sedang melihat dari jauh (misalnya dari udara di mode Kawasan)
+  if (!looking && camera.position.distanceTo(HOUSE_C) > 60) buildCurves(camera.position, controls.target); else buildCurves();
+  controls.enabled = false;
+  document.body.classList.add('intro');
+  hint.textContent = 'Menuju rumah, lalu masuk lewat pintu depan.';
+  doorAmt = 0;
+  intro = { start: performance.now() };
+}
+function finishIntro() {
+  intro = null;
+  document.body.classList.remove('intro');
+  introPose(INTRO_LEN);
+  const dir = new THREE.Vector3(); camera.getWorldDirection(dir);
+  controls.target.copy(camera.position).add(dir.multiplyScalar(LOOK_DIST));
+  applyConstraints(true);
+  controls.enabled = true;
+  controls.update();
+  setMode('int'); applyConstraints(true); setPressed('tamu');
+  pick.textContent = 'Ruang tamu'; pick.classList.add('on');
+  if (realOn) showPano('tamu');
+  setTimeout(() => { if (!intro) doorTarget = 0; }, 900);
+}
+function endIntroState() {   // dipanggil saat pengguna memilih tampilan lain
+  intro = null;
+  document.body.classList.remove('intro');
+  doorTarget = 0;
+}
+$('play').addEventListener('click', playIntro);
+$('skip').addEventListener('click', () => go('foto', true));
+
+// ---------- panorama 360 derajat hasil render Cycles (Blender), dipakai saat berada di dalam ruangan ----------
+let realOn = true, houseRoot = null, panoName = null, panoFade = null;
+const panoTex = {};
+const panoBall = new THREE.Mesh(new THREE.SphereGeometry(40, 64, 32),
+  new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, depthTest: false, depthWrite: false, fog: false, toneMapped: false, transparent: true, opacity: 0 }));
+panoBall.scale.x = -1;                 // dilihat dari dalam bola, gambar harus dicerminkan
+panoBall.rotation.y = -Math.PI / 2;    // tengah gambar = arah ke belakang rumah (-z)
+panoBall.renderOrder = 999; panoBall.visible = false; panoBall.frustumCulled = false;
+scene.add(panoBall);
+function showPano(name) {
+  const use = tex => {
+    if (!looking || !realOn) return;
+    panoName = name;
+    panoBall.material.map = tex; panoBall.material.needsUpdate = true;
+    panoBall.position.copy(camera.position);
+    panoBall.material.opacity = 0; panoBall.visible = true;
+    panoFade = performance.now();
+    hint.textContent = HINTS.pano;
+  };
+  if (panoTex[name]) { use(panoTex[name]); return; }
+  new THREE.TextureLoader().load('pano-' + name + '.jpg', tex => { tex.colorSpace = THREE.SRGBColorSpace; panoTex[name] = tex; use(tex); },
+    undefined, () => { /* gambar gagal dimuat: tetap pakai tampilan 3D langsung */ });
+}
+function hidePano() {
+  panoName = null; panoFade = null; panoBall.visible = false; panoBall.material.opacity = 0;
+  K.group.visible = true; if (houseRoot) houseRoot.visible = true;
+}
+$('real').addEventListener('click', () => {
+  realOn = !realOn;
+  $('real').setAttribute('aria-pressed', String(realOn));
+  if (!realOn) { hidePano(); if (looking) hint.textContent = HINTS.look; return; }
+  const cur = goButtons.find(b => b.getAttribute('aria-pressed') === 'true');
+  if (cur && VIEWS[cur.dataset.go].pano) go(cur.dataset.go);
+});
+
+// pilih rumah lain sebagai rumah terpilih: kawasan digeser sehingga rumah itu tepat di posisi model detail,
+// kamera ikut digeser dengan transformasi yang sama supaya pandangan tidak melompat
+function rehome(i) {
+  const before = K.group.matrixWorld.clone();
+  K.setHome(i);
+  const delta = new THREE.Matrix4().multiplyMatrices(K.group.matrixWorld, before.invert());
+  camera.position.applyMatrix4(delta);
+  controls.target.applyMatrix4(delta);
+  camera.lookAt(controls.target);
+  aimSun();
+  setRoof(true);
+}
+
+// penanda rumah terpilih, terlihat dari udara
+const marker = new THREE.Group();
+{
+  const gold = new THREE.MeshBasicMaterial({ color: 0xf2b21d, fog: false, depthTest: false });
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 20), gold); cone.rotation.x = Math.PI; cone.position.y = 0.65;
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 12), gold); ball.position.y = 1.7;
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, depthTest: false })); dot.position.y = 1.7;
+  cone.renderOrder = ball.renderOrder = 10; dot.renderOrder = 11;
+  marker.add(cone, ball, dot);
+  marker.position.set(0, 7.5, -3.5);
+  scene.add(marker);
+}
+const HOUSE_C = new THREE.Vector3(0, 2, -3.5);
+
+// atap dan plafon
+const roofParts = [], pickable = [], floors = [];
+let outline = null;
+function setRoof(on) { roofParts.forEach(o => { o.visible = on; }); }
+function clearPick() {
+  if (outline) { scene.remove(outline); outline.geometry.dispose(); outline = null; }
+  pick.classList.remove('on');
+}
+
+function setFov() {
+  const portrait = stage.clientWidth < stage.clientHeight;   // layar tegak (ponsel): sudut lebih lebar
+  camera.fov = looking ? (portrait ? 88 : 62) : (portrait ? 62 : 46);
+  camera.updateProjectionMatrix();
+}
+function resize() {
+  const w = stage.clientWidth, h = stage.clientHeight;
+  if (!w || !h) return;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  setFov();
+}
+new ResizeObserver(resize).observe(stage);
+resize();
+go('kfoto', true);
+
+// muat kawasan buatan Blender
+try {
+  const kb = Uint8Array.from(atob(KAW_B64), c => c.charCodeAt(0));
+  new GLTFLoader().parse(kb.buffer, '', g => { K.addModel(g.scene); }, err => console.error(err));
+  const tb = Uint8Array.from(atob(TAN_B64), c => c.charCodeAt(0));
+  new GLTFLoader().parse(tb.buffer, '', g => { K.addPlants(g.scene); }, err => console.error(err));
+} catch (err) { console.error(err); }
+
+// muat model
+try {
+  const bytes = Uint8Array.from(atob(MODEL_B64), c => c.charCodeAt(0));
+  new GLTFLoader().parse(bytes.buffer, '', gltf => {
+    gltf.scene.traverse(o => {
+      if (!o.isMesh) return;
+      const isGround = /^Tanah/.test(o.name);
+      if (isGround) o.visible = false;                       // tanah diganti lahan kawasan
+      if (o.material && o.material.name === 'Atap Seng Biru') { o.material.color.setScalar(2.1); o.material.metalness = 0.1; }
+      o.castShadow = !isGround;
+      o.receiveShadow = true;
+      if (!isGround) pickable.push(o);
+      if (/^(Atap|Nok|Plafon|Lisplang|Dinding_Pelana)/.test(o.name)) roofParts.push(o);
+      if (/^Lantai_(Keramik|Teras)/.test(o.name)) floors.push(o);
+    });
+    scene.add(gltf.scene);
+    houseRoot = gltf.scene;
+    // gandakan rumah ini ke semua kapling: geometri digabung per material, lalu digambar sebagai salinan (instancing)
+    gltf.scene.updateMatrixWorld(true);
+    const byMat = new Map();
+    gltf.scene.traverse(o => {
+      // perabot dan detail kecil di dalam tidak ikut digandakan (tidak terlihat dari luar, dan berat)
+      if (!o.isMesh || /^(Tanah|Sofa|Gorden|Kulkas|Wadah|Kardus|Kasur|Keset|Saklar|Stopkontak|Dudukan|Kusen_Pintu_Kamar|Pintu_Kamar|Lampu_Ruang)/.test(o.name)) return;
+      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      g.applyMatrix4(o.matrixWorld);
+      Object.keys(g.attributes).forEach(k => { if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); });
+      if (!g.attributes.normal) g.computeVertexNormals();
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push(g);
+    });
+    const parts = [];
+    byMat.forEach((list, material) => {
+      const uv = list.some(g => g.attributes.uv);
+      list.forEach(g => {
+        if (uv && !g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        if (!uv && g.attributes.uv) g.deleteAttribute('uv');
+      });
+      const merged = mergeGeometries(list);
+      if (merged) { merged.translate(0, 0, 3.5); parts.push({ geometry: merged, material }); }
+    });
+    K.useDetailed(parts);
+    // engsel pintu depan, supaya pintu bisa terbuka saat animasi masuk
+    doorPivot.position.set(0.15, 0, 0);
+    scene.add(doorPivot);
+    ['Pintu_Depan', 'Gagang_Pintu_Depan'].forEach(n => { const o = gltf.scene.getObjectByName(n); if (o) doorPivot.attach(o); });
+    statusBox.style.display = 'none';
+
+  }, err => fail(err));
+} catch (err) { fail(err); }
+function fail(err) {
+  console.error(err);
+  statusText.textContent = 'Model 3D gagal dimuat. Muat ulang halaman ini; kalau masih gagal, beri tahu Claude.';
+}
+
+// tempat berdiri: jaga jarak dari dinding. Kotak ruang [x0, x1, z0, z1, jarak] dalam koordinat three (z = -y Blender)
+const ROOMS = [
+  [-0.14, 2.88, -5.2, -0.12, 0.45], [-0.14, 1.5, -6.88, -0.12, 0.45],   // ruang tamu (bentuk L)
+  [-2.88, -0.26, -3.34, -0.12, 0.45], [-2.88, -0.26, -6.88, -3.46, 0.45], // kamar depan, kamar belakang
+  [1.62, 2.88, -6.88, -5.32, 0.3], [-0.2, 2.4, 0, 1.3, 0.3]               // kamar mandi, teras
+];
+function standPoint(x, z) {
+  let best = [x, z], bestD = Infinity;
+  for (const [x0, x1, z0, z1, m] of ROOMS) {
+    if (x < x0 - 0.1 || x > x1 + 0.1 || z < z0 - 0.1 || z > z1 + 0.1) continue;
+    const cx = Math.min(Math.max(x, x0 + m), x1 - m), cz = Math.min(Math.max(z, z0 + m), z1 - m);
+    const d = Math.hypot(cx - x, cz - z);
+    if (d < bestD) { bestD = d; best = [cx, cz]; }
+  }
+  return best;
+}
+
+// ketuk: di dalam ruangan, ketuk lantai untuk berpindah; selain itu tampilkan nama bagian
+const ray = new THREE.Raycaster(), ptr = new THREE.Vector2();
+let down = null;
+renderer.domElement.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 6) { down = null; return; }
+  down = null;
+  if (fly || panoName) return;
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  if (!looking && marker.visible && ray.intersectObjects(marker.children, false).length) { playIntro(); return; }
+  const hit = ray.intersectObjects([...pickable.filter(o => o.visible), ...K.pick], false)[0];
+  clearPick();
+  if (!hit) return;
+  if (K.pick.includes(hit.object)) {
+    // rumah lain di kawasan: jadikan rumah terpilih, lalu dekati dan kelilingi
+    rehome(hit.instanceId);
+    const t = HOUSE_C.clone();
+    const off = camera.position.clone().sub(t); off.y = 0; off.setLength(40); off.y = 18;
+    setMode('kaw'); setPressed(null);
+    flyTo(t.clone().add(off), t, false);
+    pick.textContent = 'Rumah terpilih, bisa dimasuki'; pick.classList.add('on');
+    return;
+  }
+  if (mode === 'kaw') { go('foto'); return; }
+  if (looking && floors.includes(hit.object)) {
+    const dir = controls.target.clone().sub(camera.position);
+    const [sx, sz] = standPoint(hit.point.x, hit.point.z);
+    const p = new THREE.Vector3(sx, hit.point.y + 1.5, sz);
+    setPressed(null);
+    flyTo(p, p.clone().add(dir), true);
+    return;
+  }
+  let o = hit.object;
+  while (o.parent && !o.name) o = o.parent;
+  const name = o.name.replace(/_/g, ' ').replace(/^Plafon Sambungan /, '').replace(/\.?\d{3}$/, '').replace(/ Kaca$/, '').replace(/ \d+$/, '').trim();
+  pick.textContent = name || 'Bagian bangunan';
+  pick.classList.add('on');
+  outline = new THREE.BoxHelper(hit.object, 0xf0b63a);
+  outline.material.depthTest = false;
+  outline.material.fog = false;
+  scene.add(outline);
+});
+
+renderer.setAnimationLoop(now => {
+  const dt = Math.min(0.1, (now - lastNow) / 1000 || 0); lastNow = now;
+  doorAmt += (doorTarget - doorAmt) * Math.min(1, dt * 2.2);
+  doorPivot.rotation.y = doorAmt * 1.72;
+  if (intro) {
+    const sec = (now - intro.start) / 1000;
+    if (sec >= INTRO_LEN) finishIntro(); else introPose(sec);
+  } else if (fly) {
+    const k = Math.min(1, (now - fly.start) / fly.dur);
+    const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+    camera.position.lerpVectors(fly.p0, fly.p1, e);
+    const t = new THREE.Vector3().lerpVectors(fly.t0, fly.t1, e);
+    camera.lookAt(t);
+    if (k >= 1) fly.end();
+  } else {
+    controls.update();
+  }
+  if (panoFade !== null) {
+    const k = Math.min(1, (now - panoFade) / 450);
+    panoBall.material.opacity = k;
+    if (k >= 1) { panoFade = null; K.group.visible = false; if (houseRoot) houseRoot.visible = false; }   // hemat kerja GPU di balik panorama
+  }
+  const dHome = camera.position.distanceTo(HOUSE_C);
+  marker.visible = !looking && !intro && dHome > 55;
+  marker.scale.setScalar(Math.min(60, Math.max(1.5, dHome / 26)));
+  const near = camera.position.y > 30 ? 2 : 0.08;
+  if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
