@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rumah Transmigrasi 3D</title>
-<meta name="claude:search" content="Penampil 3D interaktif sebuah rumah transmigrasi beratap seng biru dengan lisplang kuning dan menara air bertandon merah, lengkap dengan bagian dalamnya, di tengah kawasan permukiman tepi laut berisi ratusan rumah serupa, jalan melengkung, bukit, sabuk mangrove dan pulau bakau. Mode Kawasan untuk melihat seluruh permukiman dari udara dan mengetuk rumah untuk mendekat; mode Eksterior untuk memutar rumah dari luar; ada animasi masuk seperti peta jalan 3D, dari udara turun ke depan rumah lalu berjalan masuk lewat pintu; halaman rumahnya lengkap dengan teras, carport, pot bunga, dan kebun sayur; mode Interior untuk membuka atap, melihat denah, lalu masuk ke ruang tamu, kamar, dan kamar mandi sambil melihat sekeliling lewat panorama 360 derajat hasil render realistis. Tampilan maket arsitektur satu layar, cocok dibuka di ponsel.">
+<meta name="claude:search" content="Penampil 3D interaktif sebuah rumah transmigrasi beratap seng biru dengan lisplang kuning dan menara air bertandon merah, lengkap dengan bagian dalamnya, di tengah kawasan permukiman tepi laut berisi ratusan rumah serupa, jalan melengkung, zona timur hasil rekonstruksi foto drone (sekolah, SMK, taman, plaza, mess, pemakaman, TPS3R), bukit, sabuk mangrove dan pulau bakau. Mode Kawasan untuk melihat seluruh permukiman dari udara dan mengetuk rumah untuk mendekat; mode Eksterior untuk memutar rumah dari luar; ada animasi masuk seperti peta jalan 3D, dari udara turun ke depan rumah lalu berjalan masuk lewat pintu; halaman rumahnya lengkap dengan teras, carport, pot bunga, dan kebun sayur; mode Interior untuk membuka atap, melihat denah, lalu masuk ke ruang tamu, kamar, dan kamar mandi sambil melihat sekeliling lewat panorama 360 derajat hasil render realistis. Tampilan maket arsitektur satu layar, cocok dibuka di ponsel.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
 <style>
 /* Tata letak: kanvas 3D sepenuh layar; judul di kiri atas, kontrol sudut pandang di bawah, panel ukuran lipat di kanan atas. */
@@ -110,6 +110,18 @@ body.intro .bar,body.intro #pick{display:none}
   <div class="bar" id="barKaw" role="group" aria-label="Sudut pandang kawasan">
     <button type="button" data-go="kfoto" aria-pressed="true">Seperti foto udara</button>
     <button type="button" data-go="kpeta" aria-pressed="false">Peta dari atas</button>
+    <button type="button" data-go="ksemua" aria-pressed="false">Seluruh kawasan</button>
+    <button type="button" data-go="kzona" aria-pressed="false">Zona timur</button>
+    <button type="button" data-go="ksore" aria-pressed="false">Dari selatan</button>
+    <button type="button" data-go="ksek" aria-pressed="false">Sekolah</button>
+    <button type="button" data-go="krth" aria-pressed="false">RTH</button>
+    <button type="button" data-go="kplaza" aria-pressed="false">Plaza RTP</button>
+    <button type="button" data-go="ksmk" aria-pressed="false">SMK</button>
+    <button type="button" data-go="kmess" aria-pressed="false">Mess Patriot</button>
+    <button type="button" data-go="kmakam" aria-pressed="false">Pemakaman</button>
+    <button type="button" data-go="ktps" aria-pressed="false">TPS3R</button>
+    <button type="button" data-go="kmus" aria-pressed="false">Musala</button>
+    <button type="button" data-go="kplot" aria-pressed="false">Pematangan lahan</button>
     <button type="button" data-go="klaut" aria-pressed="false">Dari laut</button>
     <button type="button" data-go="kbukit" aria-pressed="false">Bukit</button>
     <button type="button" data-go="kderm" aria-pressed="false">Dermaga</button>
@@ -246,9 +258,21 @@ const HOME = [0, 1.9, -3.2], EYE = 1.8;
 const kv = (p, t) => ({ mode: 'kaw', k: [p, t] });   // koordinat kawasan, diubah ke dunia saat dipakai
 const VIEWS = {
   kfoto:    kv([50, 350, 700], [0, 12, -60]),
-  kpeta:    kv([0, 1350, 110], [0, 0, 100]),
+  kpeta:    kv([420, 1560, 262], [420, 0, 252]),
   klaut:    kv([180, 170, -980], [0, 0, 0]),
   kbukit:   kv([-470, 125, 600], [-150, 25, 150]),
+  ksemua: kv([420, 640, 1190], [560, 0, 190]),
+  kzona: kv([232, 300, 236], [640, 10, 372]),
+  ksore: kv([357, 128, 698], [560, 18, 572]),
+  ksek: kv([800, 72, 425], [858, 19, 345]),
+  krth: kv([918, 74, 545], [1006, 22, 474]),
+  kplaza: kv([990, 58, -88], [1062, 20, 4]),
+  ksmk: kv([172, 72, 672], [236, 30, 548]),
+  kmess: kv([142, 62, 566], [28, 32, 515]),
+  kmakam: kv([-22, 48, 462], [-68, 30, 524]),
+  ktps: kv([1384, 44, 52], [1328, 21, 4]),
+  kmus: kv([262, 37, 302], [240, 22, 270]),
+  kplot: kv([470, 150, 330], [610, 8, 60]),
   kderm:    kv([392, 44, -432], [428, -4, -288]),
   kkapal:   kv([371, 9, -298], [419, -2, -325]),
   kpangkal: kv([424, 13, -262], [446, 1.5, -190]),
