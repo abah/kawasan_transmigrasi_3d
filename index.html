@@ -113,6 +113,8 @@ body.intro .bar,body.intro #pick{display:none}
     <button type="button" data-go="klaut" aria-pressed="false">Dari laut</button>
     <button type="button" data-go="kbukit" aria-pressed="false">Bukit</button>
     <button type="button" data-go="kair" aria-pressed="false">Instalasi air</button>
+    <button type="button" data-go="kair2" aria-pressed="false">Tangki air</button>
+    <button type="button" data-go="kair3" aria-pressed="false">Rumah pompa</button>
     <button type="button" data-go="foto" aria-pressed="false">Rumah terpilih</button>
   </div>
   <div class="bar" id="barExt" role="group" aria-label="Sudut pandang luar" hidden>
@@ -244,7 +246,9 @@ const VIEWS = {
   kpeta:    kv([0, 1350, 110], [0, 0, 100]),
   klaut:    kv([180, 170, -980], [0, 0, 0]),
   kbukit:   kv([-470, 125, 600], [-150, 25, 150]),
-  kair:     kv([585, 95, 480], [440, 22, 340]),
+  kair:     kv([549.5, 62, 333.5], [491, 17, 327]),
+  kair2:    kv([536.5, 25.5, 331], [494, 19.2, 325]),
+  kair3:    kv([505, 23.5, 353], [490, 18.6, 346]),
   foto:     { mode: 'ext', pos: [-6.4, 2.5, 11.2], tgt: [0.4, 1.7, -1.5] },
   terasd:   { mode: 'ext', pos: [-4.7, 1.95, 3.7], tgt: [0.5, 1.2, -0.2] },
   depan:    { mode: 'ext', pos: [0.6, 2.4, 13.5], tgt: HOME },

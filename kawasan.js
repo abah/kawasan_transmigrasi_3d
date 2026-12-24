@@ -108,7 +108,16 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
       if (/^Lahan/.test(o.name)) { o.material.bumpMap = grain; o.material.bumpScale = 2.6; o.material.roughness = 1; if (o.material.map) o.material.map.anisotropy = 8; addDetail(o.material, grain, { a: 5.3, b: 1.35, c: 47, amp: 0.55 }); }
       if (/^Jalan/.test(o.name)) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -2; o.material.side = THREE.DoubleSide; addDetail(o.material, grain, { a: 2.1, b: 0.6, c: 17, amp: 0.38 }); }
     });
-    group.add(scene);
+    group.add(scene); site = scene; siteShade();
+  }
+  let site = null, sunDirL = null;
+  function siteShade() {
+    if (!site || !sunDirL) return; const d = sunDirL, y0 = 17.63, kx = d.x / d.y, kz = d.z / d.y, list = [];
+    const mat = new THREE.MeshBasicMaterial({ color: 0x1c1610, transparent: true, opacity: 0.46, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp });
+    site.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
+    site.traverse(o => { if (!o.isMesh) return; let n = ''; for (let q = o; q && q !== site; q = q.parent) n += q.name + ' '; if (/Tangki_Air|Tutup_Tangki|Bangunan_Pompa|Kantor_Instalasi|Tandon_Kantor|Ruang_Genset|Perpipaan|Lampu_Surya|Dinding_Penahan|Gubuk_Kerja/.test(n)) list.push(o); });
+    const P4 = new THREE.Matrix4().set(1, -kx, 0, kx * y0, 0, 0, 0, y0, 0, -kz, 1, kz * y0, 0, 0, 0, 1);
+    list.forEach(o => { const m = new THREE.Mesh(o.geometry, mat); m.matrixAutoUpdate = false; m.matrix.copy(P4).multiply(inv.clone().multiply(o.matrixWorld)); m.frustumCulled = false; m.renderOrder = 2; group.add(m); });
   }
 
   // ---------- geometri rumah sederhana (untuk ratusan rumah lain) ----------
@@ -199,6 +208,7 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
   // bayangan lembut di tanah untuk rumah dan pohon yang tidak ikut peta bayangan
   let shadeHouse = null;
   function addShade(dir) {
+    sunDirL = dir.clone(); siteShade();
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), im = c.createImageData(64, 64), sm = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
     for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.abs(x - 31.5) / 32, v = Math.abs(y - 31.5) / 32; im.data[(y * 64 + x) * 4 + 3] = 255 * sm((1 - u) / 0.32) * sm((1 - v) / 0.32); }
     c.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv), g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
