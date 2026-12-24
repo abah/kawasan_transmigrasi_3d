@@ -1,6 +1,23 @@
 // Kawasan transmigrasi. Lahan, jalan, tambak, kampung nelayan dan instalasi air dibuat di Blender (kawasan-model.js);
 // letak rumah dan mangrove memakai data yang sama dari Blender (kawasan-data.js). Adaptasi dari foto udara, bukan peta terukur.
 // Koordinat kawasan: x = timur, z = selatan; laut di utara (z negatif). Satuan meter.
+// Butiran halus pada permukaan yang dilihat dari dekat: mengalikan warna dengan derau di beberapa skala (meter),
+// dan untuk dinding menambah noda tanah tipis di dekat lantai.
+export function addDetail(mat, grain, o) {
+  const f = v => Number(v).toFixed(3);
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.tGrain = { value: grain };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vDw; varying vec3 vDl;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n vDl = transformed; vec4 dw = vec4(transformed, 1.0);\n#ifdef USE_INSTANCING\n dw = instanceMatrix * dw;\n#endif\n vDw = (modelMatrix * dw).xyz;');
+    const wall = o.wall ? `float gy = texture2D(tGrain, vec2(vDl.x + vDl.z, vDl.y) / 2.6).r; float gz = texture2D(tGrain, vec2(vDl.x + vDl.z, vDl.y * 0.25) / 1.1).r;
+      float lo = smoothstep(1.0, 0.28, vDl.y); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.30, 0.20), clamp(lo * (gy * 1.5 - 0.35), 0.0, 0.45)); diffuseColor.rgb *= 0.965 + 0.06 * gz;`
+      : `float d1 = texture2D(tGrain, vDw.xz / ${f(o.a)}).r, d2 = texture2D(tGrain, vDw.zx / ${f(o.b)}).r, d3 = texture2D(tGrain, vDw.xz / ${f(o.c)}).r;
+      diffuseColor.rgb *= 1.0 + ${f(o.amp)} * ((d1 - 0.5) + (d2 - 0.5) + 0.7 * (d3 - 0.5));`;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D tGrain; varying vec3 vDw; varying vec3 vDl;').replace('#include <color_fragment>', '#include <color_fragment>\n' + wall);
+  };
+  mat.customProgramCacheKey = () => JSON.stringify(o);
+  mat.needsUpdate = true;
+}
 export function buildKawasan(THREE, DATA) {
   const group = new THREE.Group();
   group.name = 'Kawasan';
@@ -10,6 +27,15 @@ export function buildKawasan(THREE, DATA) {
   const SEA_Y = DATA.seaY;
 
   const sea = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), new THREE.MeshStandardMaterial({ color: 0x5f8793, roughness: 0.2, metalness: 0.15, transparent: true, opacity: 0.8, depthWrite: false }));   // agak bening: dasar dangkal di tepi pantai ikut terlihat
+  {   // riak air: peta normal yang bergeser pelan
+    const n = 128, cv = document.createElement('canvas'); cv.width = cv.height = n; const cx = cv.getContext('2d'), im = cx.createImageData(n, n), T = 6.28318 / n;
+    const h = (x, y) => Math.sin((x * 3 + y * 2) * T) + Math.sin((x * -5 + y * 4) * T + 1) * 0.7 + Math.sin((x * 9 + y * 7) * T + 2) * 0.45 + Math.sin((x * -13 + y * 11) * T) * 0.3;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) { const q = (y * n + x) * 4; im.data[q] = 128 + (h(x - 1, y) - h(x + 1, y)) * 90; im.data[q + 1] = 128 + (h(x, y - 1) - h(x, y + 1)) * 90; im.data[q + 2] = 255; im.data[q + 3] = 255; }
+    cx.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(14000 / 330, 14000 / 330); t.anisotropy = 8;
+    sea.material.normalMap = t; sea.material.normalScale.set(0.05, 0.05); sea.material.roughness = 0.34;
+  }
+  const bed = new THREE.Mesh(new THREE.PlaneGeometry(14000, 14000), new THREE.MeshBasicMaterial({ color: 0x3c565b }));   // dasar laut dalam
+  bed.rotation.x = -Math.PI / 2; bed.position.y = SEA_Y - 7.4; group.add(bed);
   sea.rotation.x = -Math.PI / 2; sea.position.y = SEA_Y; sea.name = 'Laut';
   group.add(sea);
 
@@ -49,7 +75,18 @@ export function buildKawasan(THREE, DATA) {
     if (fx < 0 || fz < 0 || fx > g.nx - 1 || fz > g.nz - 1) return NaN;
     const ix = Math.min(g.nx - 2, Math.floor(fx)), iz = Math.min(g.nz - 2, Math.floor(fz)), tx = fx - ix, tz = fz - iz;
     const a = g.h[iz * g.nx + ix], b = g.h[iz * g.nx + ix + 1], c = g.h[(iz + 1) * g.nx + ix], d = g.h[(iz + 1) * g.nx + ix + 1];
-    return Math.max(a, b, c, d) * 0 + (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
+const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a) * tz;
+    const t2 = tx + tz < 1 ? a + (b - a) * tx + (c - a) * tz : d + (c - d) * (1 - tx) + (b - d) * (1 - tz);
+    return Math.max(t1, t2);
+  }
+  // jarak sebuah titik dunia ke sumbu jalan terdekat
+  function roadDist(world) {
+    _loc.copy(world); group.worldToLocal(_loc); let m = 1e9;
+    for (const [ax, az, bx, bz] of DATA.roads) {
+      const dx = bx - ax, dz = bz - az, t = Math.min(1, Math.max(0, ((_loc.x - ax) * dx + (_loc.z - az) * dz) / (dx * dx + dz * dz)));
+      m = Math.min(m, Math.hypot(_loc.x - ax - dx * t, _loc.z - az - dz * t));
+    }
+    return m;
   }
   const _loc = new THREE.Vector3();
   // tinggi permukaan (tanah atau laut) di bawah sebuah titik dunia, dalam koordinat dunia; null bila lahan belum dimuat
@@ -61,15 +98,15 @@ export function buildKawasan(THREE, DATA) {
     if (Number.isNaN(h)) h = SEA_Y;
     return Math.max(h, SEA_Y) + group.position.y;
   }
+  const grain = grainTexture();
   function addModel(scene) {
-    const grain = grainTexture();
     scene.updateMatrixWorld(true);
     scene.traverse(o => { if (o.isMesh && o.name === 'Lahan') fillGrid(GRID.fine, o); if (o.isMesh && o.name === 'Lahan_Luar') fillGrid(GRID.coarse, o); });
     scene.traverse(o => {
       if (!o.isMesh) return;
       o.receiveShadow = /^(Lahan|Jalan)/.test(o.name);
-      if (/^Lahan/.test(o.name)) { o.material.bumpMap = grain; o.material.bumpScale = 2.2; o.material.roughness = 1; o.material.needsUpdate = true; }
-      if (/^Jalan/.test(o.name)) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -2; o.material.side = THREE.DoubleSide; }
+      if (/^Lahan/.test(o.name)) { o.material.bumpMap = grain; o.material.bumpScale = 2.6; o.material.roughness = 1; if (o.material.map) o.material.map.anisotropy = 8; addDetail(o.material, grain, { a: 5.3, b: 1.35, c: 47, amp: 0.55 }); }
+      if (/^Jalan/.test(o.name)) { o.material.polygonOffset = true; o.material.polygonOffsetFactor = -2; o.material.polygonOffsetUnits = -2; o.material.side = THREE.DoubleSide; addDetail(o.material, grain, { a: 2.1, b: 0.6, c: 17, amp: 0.38 }); }
     });
     group.add(scene);
   }
@@ -91,7 +128,7 @@ export function buildKawasan(THREE, DATA) {
     g.computeVertexNormals();
     return g;
   }
-  const WHITE = col(0xe9e8e4), BLUE = new THREE.Color().setRGB(0.05, 0.27, 0.74), ACC = col(0x1a7fc4), YEL = col(0xd9a520), GREY = col(0x8f8f8a), BLACK = col(0x1b1b1d), TANK = col(0xd3391f), DARK = col(0x39424a);
+  const WHITE = col(0xe9e8e4), BLUE = new THREE.Color().setRGB(0.02, 0.15, 0.44), ACC = col(0x1a7fc4), YEL = col(0xd9a520), GREY = col(0x8f8f8a), BLACK = col(0x1b1b1d), TANK = col(0xd3391f), DARK = col(0x39424a);
   const houseGeo = colored(({ tri, quad, box }) => {
     box(-3.12, 3.12, 0, 0.3, -3.62, 3.62, GREY);
     box(-3, 3, 0.3, 3.05, -3.5, 3.5, WHITE);
@@ -132,18 +169,46 @@ export function buildKawasan(THREE, DATA) {
     group.add(m);
     return m;
   };
-  // rumah terpilih digambar oleh model detail interaktif, jadi salinannya di kapling itu disembunyikan
-  let pick = [inst(houseGeo, doneList, 'Rumah Kawasan')];
-  const hideHome = () => pick.forEach(m => { m.setMatrixAt(homeIdx, ZERO); m.instanceMatrix.needsUpdate = true; });
-  const showAt = i => { const h = doneList[i]; Q.setFromAxisAngle(UP, h.yaw); M.compose(P.set(h.x, h.y, h.z), Q, S.set(1, 1, 1)); pick.forEach(m => { m.setMatrixAt(i, M); m.instanceMatrix.needsUpdate = true; }); };
-  hideHome();
-  inst(shellGeo, shellList, 'Rumah Belum Jadi');
-  // ganti rumah sederhana dengan salinan model rumah detail (geometri digabung per material)
-  function useDetailed(parts) {
-    pick.forEach(m => { group.remove(m); });
-    pick = parts.map((p, i) => { const m = inst(p.geometry, doneList, 'Rumah Salinan ' + i); m.material = p.material; return m; });
-    hideHome();
+  // Dua tingkat detail: yang dekat kamera memakai model lengkap, yang jauh model ringan dengan siluet sama.
+  // Isi kedua kelompok hanya disusun ulang bila daftar yang dekat berubah.
+  const lods = [];
+  function makeLOD(near, far, list, matrixOf, radius, cap, name, tintOf) {
+    const L = { near: [], far: null, key: '', hidden: -1, list, radius, cap }, tmp = new THREE.Color();
+    const mk = (geo, material, n, nm) => { const m = new THREE.InstancedMesh(geo, material, n); m.count = 0; m.name = nm; m.receiveShadow = true; m.userData.ids = []; m.frustumCulled = false; group.add(m); return m; };
+    L.far = mk(far.geometry, far.material, list.length, name + ' jauh'); L.near = near.map(p => mk(p.geometry, p.material, cap, name));
+    const fill = (m, ids) => { m.count = ids.length; m.userData.ids = ids; ids.forEach((id, k) => { m.setMatrixAt(k, matrixOf(list[id], id)); if (tintOf) m.setColorAt(k, tmp.setScalar(tintOf(list[id]))); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.boundingSphere = null; };
+    L.update = (p, force) => {
+      const c = []; list.forEach((h, i) => { if (i === L.hidden) return; const d = Math.hypot(h.x - p.x, h.y - p.y, h.z - p.z); if (d < radius) c.push([d, i]); });
+      c.sort((a, b) => a[0] - b[0]); const ids = c.slice(0, cap).map(e => e[1]).sort((a, b) => a - b), key = ids.join() + '|' + L.hidden;
+      if (key === L.key && !force) return; L.key = key; const set = new Set(ids);
+      L.near.forEach(m => fill(m, ids)); fill(L.far, list.map((_, i) => i).filter(i => i !== L.hidden && !set.has(i)));
+    };
+    lods.push(L); return L;
   }
+  const houseM = h => { Q.setFromAxisAngle(UP, h.yaw); return M.compose(P.set(h.x, h.y, h.z), Q, S.set(1, 1, 1)); };
+  let houseLOD = makeLOD([], { geometry: houseGeo, material: mat }, doneList, houseM, 0, 1, 'Rumah Kawasan');
+  houseLOD.hidden = homeIdx;
+  inst(shellGeo, shellList, 'Rumah Belum Jadi');
+  // salinan model rumah lengkap (geometri digabung per material) untuk rumah-rumah di dekat kamera
+  function useDetailed(parts) {
+    [...houseLOD.near, houseLOD.far].forEach(m => group.remove(m)); lods.splice(lods.indexOf(houseLOD), 1);
+    houseLOD = makeLOD(parts, { geometry: houseGeo, material: mat }, doneList, houseM, 120, 14, 'Rumah Kawasan'); houseLOD.hidden = homeIdx;
+  }
+  const _cam = new THREE.Vector3();
+  function updateLOD(camWorld, force) { group.worldToLocal(_cam.copy(camWorld)); lods.forEach(L => L.update(_cam, force)); }
+  // bayangan lembut di tanah untuk rumah dan pohon yang tidak ikut peta bayangan
+  let shadeHouse = null;
+  function addShade(dir) {
+    const cv = document.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), im = c.createImageData(64, 64), sm = v => { v = Math.min(1, Math.max(0, v)); return v * v * (3 - 2 * v); };
+    for (let y = 0; y < 64; y++) for (let x = 0; x < 64; x++) { const u = Math.abs(x - 31.5) / 32, v = Math.abs(y - 31.5) / 32; im.data[(y * 64 + x) * 4 + 3] = 255 * sm((1 - u) / 0.32) * sm((1 - v) / 0.32); }
+    c.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(cv), g = new THREE.PlaneGeometry(1, 1); g.rotateX(-Math.PI / 2);
+    const m = new THREE.MeshBasicMaterial({ map: t, color: 0x2a1c12, transparent: true, opacity: 0.5, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
+    const k = 1 / dir.y, sx = -dir.x * k, sz = -dir.z * k, all = [...doneList, ...shellList];
+    const a = new THREE.InstancedMesh(g, m, all.length); all.forEach((h, i) => { Q.setFromAxisAngle(UP, h.yaw); a.setMatrixAt(i, M.compose(P.set(h.x + sx * 1.6, h.y + 0.12, h.z + sz * 1.6), Q, S.set(10.4, 1, 11.4))); }); group.add(a); a.userData.d = [sx * 1.6, sz * 1.6]; shadeHouse = a;
+    const T = DATA.trees; if (T && T.length) { const b = new THREE.InstancedMesh(g, m, T.length); T.forEach((q, i) => { const r = q[4] * 2.5, h = q[3] + q[4] * 0.6; b.setMatrixAt(i, M.compose(P.set(q[0] + sx * h * 0.8, q[1] + 0.13, q[2] + sz * h * 0.8), Q.identity(), S.set(r, 1, r))); }); b.renderOrder = 1; group.add(b); }
+    S.set(1, 1, 1); Q.identity(); hideShade(homeIdx, true);
+  }
+  function hideShade(i, hide) { if (!shadeHouse) return; const h = doneList[i]; if (hide) M.copy(ZERO); else { const d = shadeHouse.userData.d; Q.setFromAxisAngle(UP, h.yaw); M.compose(P.set(h.x + d[0], h.y + 0.12, h.z + d[1]), Q, S.set(10.4, 1, 11.4)); S.set(1, 1, 1); } shadeHouse.setMatrixAt(i, M); shadeHouse.instanceMatrix.needsUpdate = true; }
 
   // ---------- tanaman: bentuk dimodelkan di Blender (tanaman-model.js), letak dari data kawasan ----------
   // Pohon bercabang dengan tajuk dari gumpal-gumpal daun, rumpun mangrove, dan semak; digambar sebagai salinan (instancing).
@@ -170,9 +235,12 @@ export function buildKawasan(THREE, DATA) {
     put('Rumpun_A', big.filter(e => e[1] % 2), clump);
     put('Rumpun_B', big.filter(e => !(e[1] % 2)), clump);
     put('Semak', small, ([b, k]) => ({ x: b[0], y: b[1], z: b[2], sx: b[3], sy: b[3] * b[5], tint: TINT[b[4]], k }));
-    const T = (DATA.trees || []).map((t, k) => [t, k]);
-    const tree = ([t, k]) => { const tot = t[3] + t[4] * 1.7; return { x: t[0], y: t[1], z: t[2], sx: tot * Math.min(1.3, Math.max(0.8, t[4] * 2.1 / (tot * 0.95))), sy: tot, tint: 0.92 + 0.16 * t[5], k }; };
-    ['Pohon_A', 'Pohon_B', 'Pohon_C'].forEach((n, v) => put(n, T.filter(e => e[1] % 3 === v), tree));
+    // pohon alpukat: model rapat untuk yang dekat, siluet ringan untuk yang jauh
+    const treeM = t => { const tot = t.t[3] + t.t[4] * 1.7, w = tot * Math.min(1.3, Math.max(0.8, t.t[4] * 2.1 / (tot * 0.95))); Q.setFromAxisAngle(UP, (t.k * 2.399) % 6.283); return M.compose(P.set(t.x, t.y, t.z), Q, S.set(w, tot, w)); };
+    ['Pohon_A', 'Pohon_B', 'Pohon_C'].forEach((n, v) => {
+      const list = (DATA.trees || []).map((t, k) => ({ t, k, x: t[0], y: t[1], z: t[2] })).filter(e => e.k % 3 === v);
+      if (geo[n] && geo[n + '_Jauh'] && list.length) makeLOD([{ geometry: geo[n], material }], { geometry: geo[n + '_Jauh'], material }, list, treeM, 75, 7, 'Pohon Alpukat', t => 0.92 + 0.16 * t.t[5]).near[0].castShadow = true;
+    });
   }
 
   // ---------- letakkan kawasan sehingga rumah terpilih tepat di titik rumah detail ----------
@@ -185,8 +253,8 @@ export function buildKawasan(THREE, DATA) {
     group.updateMatrixWorld(true);
   }
   place();
-  function setHome(i) { showAt(homeIdx); homeIdx = i; hideHome(); place(); }
+  function setHome(i) { hideShade(homeIdx, false); homeIdx = i; houseLOD.hidden = i; hideShade(i, true); place(); }
 
-  return { group, doneList, total: doneList.length + shellList.length, useDetailed, setHome, addModel, addPlants, surfaceY, get pick() { return pick; }, get homeIdx() { return homeIdx; },
+  return { group, doneList, total: doneList.length + shellList.length, useDetailed, setHome, addModel, addPlants, surfaceY, roadDist, updateLOD, addShade, grain, sea, get pick() { return [...houseLOD.near, houseLOD.far]; }, get homeIdx() { return homeIdx; },
     toWorld: (x, y, z) => group.localToWorld(new THREE.Vector3(x, y, z)) };
 }
