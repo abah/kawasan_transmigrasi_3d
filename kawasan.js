@@ -112,10 +112,15 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
   }
   let site = null, sunDirL = null;
   function siteShade() {
-    if (!site || !sunDirL) return; const d = sunDirL, y0 = 17.63, kx = d.x / d.y, kz = d.z / d.y, list = [];
-    const mat = new THREE.MeshBasicMaterial({ color: 0x1c1610, transparent: true, opacity: 0.46, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp });
+    if (!site || !sunDirL) return; proj(17.63, 1, 0.46, /Tangki_Air|Tutup_Tangki|Bangunan_Pompa|Kantor_Instalasi|Tandon_Kantor|Ruang_Genset|Perpipaan|Lampu_Surya|Dinding_Penahan|Gubuk_Kerja/);
+    proj(-3.12, 2, 0.34, /Lantai_Dermaga|Tiang_Pancang|Lampu_Dermaga|Titian|Dermaga_Apung|Tiang_Tambat|Kapal_Nelayan/);
+    proj(0.42, 3, 0.42, /Bangunan_Dermaga|Gerbang_Dermaga|Bangunan_Pesisir/);
+  }
+  function proj(y0, ref, op, rx) {
+    const d = sunDirL, kx = d.x / d.y, kz = d.z / d.y, list = [];
+    const mat = new THREE.MeshBasicMaterial({ color: 0x1c1610, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, stencilWrite: true, stencilFunc: THREE.NotEqualStencilFunc, stencilRef: ref, stencilZPass: THREE.ReplaceStencilOp });
     site.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(group.matrixWorld).invert();
-    site.traverse(o => { if (!o.isMesh) return; let n = ''; for (let q = o; q && q !== site; q = q.parent) n += q.name + ' '; if (/Tangki_Air|Tutup_Tangki|Bangunan_Pompa|Kantor_Instalasi|Tandon_Kantor|Ruang_Genset|Perpipaan|Lampu_Surya|Dinding_Penahan|Gubuk_Kerja/.test(n)) list.push(o); });
+    site.traverse(o => { if (!o.isMesh) return; let n = ''; for (let q = o; q && q !== site; q = q.parent) n += q.name + ' '; if (rx.test(n) && !/Lampu_Jalan/.test(n)) list.push(o); });
     const P4 = new THREE.Matrix4().set(1, -kx, 0, kx * y0, 0, 0, 0, y0, 0, -kz, 1, kz * y0, 0, 0, 0, 1);
     list.forEach(o => { const m = new THREE.Mesh(o.geometry, mat); m.matrixAutoUpdate = false; m.matrix.copy(P4).multiply(inv.clone().multiply(o.matrixWorld)); m.frustumCulled = false; m.renderOrder = 2; group.add(m); });
   }
@@ -245,6 +250,9 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
     put('Rumpun_A', big.filter(e => e[1] % 2), clump);
     put('Rumpun_B', big.filter(e => !(e[1] % 2)), clump);
     put('Semak', small, ([b, k]) => ({ x: b[0], y: b[1], z: b[2], sx: b[3], sy: b[3] * b[5], tint: TINT[b[4]], k }));
+    // hutan bakau di dermaga: [x, y, z, jari-jari, putar, terang]
+    const B = (DATA.bakau || []).map(b => ({ b, x: b[0], y: b[1], z: b[2] }));
+    if (B.length && geo.Bakau && geo.Bakau_Jauh) makeLOD([{ geometry: geo.Bakau, material }], { geometry: geo.Bakau_Jauh, material }, B, t => { Q.setFromAxisAngle(UP, t.b[4]); return M.compose(P.set(t.x, t.y, t.z), Q, S.set(t.b[3], t.b[3] * 1.15, t.b[3])); }, 85, 90, 'Hutan Bakau', t => t.b[5]);
     // pohon alpukat: model rapat untuk yang dekat, siluet ringan untuk yang jauh
     const treeM = t => { const tot = t.t[3] + t.t[4] * 1.7, w = tot * Math.min(1.3, Math.max(0.8, t.t[4] * 2.1 / (tot * 0.95))); Q.setFromAxisAngle(UP, (t.k * 2.399) % 6.283); return M.compose(P.set(t.x, t.y, t.z), Q, S.set(w, tot, w)); };
     ['Pohon_A', 'Pohon_B', 'Pohon_C'].forEach((n, v) => {
