@@ -1,6 +1,6 @@
 // Kawasan transmigrasi. Lahan, jalan, tambak, kampung nelayan dan instalasi air dibuat di Blender (kawasan-model.js);
-// letak rumah dan mangrove memakai data yang sama dari Blender (kawasan-data.js). Adaptasi dari foto udara, bukan peta terukur.
-// Koordinat kawasan: x = timur, z = selatan; laut di utara (z negatif). Satuan meter.
+// letak rumah dan mangrove memakai data yang sama dari Blender (kawasan-data.js). Letak jalan, garis pantai dan pulau: © OpenStreetMap contributors (ODbL).
+// Satuan meter; y ke atas. Sumbu dataran diputar: arah utara sebenarnya ada di DATA.utara (x, z), laut di sisi z negatif = tenggara.
 // Butiran halus pada permukaan yang dilihat dari dekat: mengalikan warna dengan derau di beberapa skala (meter),
 // dan untuk dinding menambah noda tanah tipis di dekat lantai.
 export function addDetail(mat, grain, o) {
@@ -59,7 +59,7 @@ export function buildKawasan(THREE, DATA) {
     return t;
   }
   // peta ketinggian lahan (dibaca dari mesh lahan buatan Blender), untuk menjaga kamera tetap di atas tanah
-  const GRID = { fine: { x0: -650, z0: -420, step: 6.5, nx: 201, nz: 167, h: null }, east: { x0: 650, z0: -251, step: 6.5, nx: 118, nz: 165, h: null }, south: { x0: -201.5, z0: 665.5, step: 6.5, nx: 132, nz: 25, h: null }, coarse: { x0: -1300, z0: -750, step: 20, nx: 152, nz: 101, h: null } };
+  const GRID = { fine: { x0: -448, z0: -280, step: 5.6, nx: 303, nz: 185, h: null }, coarse: { x0: -1112.33764, z0: -641.73325, step: 17.112887, nx: 152, nz: 101, h: null } };
   function fillGrid(g, mesh) {
     g.h = new Float32Array(g.nx * g.nz).fill(NaN);
     const p = mesh.geometry.attributes.position, v = new THREE.Vector3();
@@ -94,8 +94,6 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
     if (!GRID.coarse.h && !GRID.fine.h) return null;
     _loc.copy(world); group.worldToLocal(_loc);
     let h = sample(GRID.fine, _loc.x, _loc.z);
-    if (Number.isNaN(h)) h = sample(GRID.east, _loc.x, _loc.z);
-    if (Number.isNaN(h)) h = sample(GRID.south, _loc.x, _loc.z);
     if (Number.isNaN(h)) h = sample(GRID.coarse, _loc.x, _loc.z);
     if (Number.isNaN(h)) h = SEA_Y;
     return Math.max(h, SEA_Y) + group.position.y;
@@ -103,7 +101,7 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
   const grain = grainTexture();
   function addModel(scene) {
     scene.updateMatrixWorld(true);
-    scene.traverse(o => { if (o.isMesh && o.name === 'Lahan') fillGrid(GRID.fine, o); if (o.isMesh && o.name === 'Lahan_Timur') fillGrid(GRID.east, o); if (o.isMesh && o.name === 'Lahan_Selatan') fillGrid(GRID.south, o); if (o.isMesh && o.name === 'Lahan_Luar') fillGrid(GRID.coarse, o); });
+    scene.traverse(o => { if (o.isMesh && o.name === 'Lahan') fillGrid(GRID.fine, o); if (o.isMesh && o.name === 'Lahan_Luar') fillGrid(GRID.coarse, o); });
     scene.traverse(o => {
       if (!o.isMesh) return;
       o.receiveShadow = /^(Lahan|Jalan)/.test(o.name);
@@ -114,10 +112,10 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
   }
   let site = null, sunDirL = null;
   function siteShade() {
-    if (!site || !sunDirL) return; proj(17.63, 1, 0.46, /Tangki_Air|Tutup_Tangki|Bangunan_Pompa|Kantor_Instalasi|Tandon_Kantor|Ruang_Genset|Perpipaan|Lampu_Surya|Dinding_Penahan|Gubuk_Kerja/);
+    if (!site || !sunDirL) return; proj(DATA.hp, 1, 0.46, /Tangki_Air|Tutup_Tangki|Bangunan_Pompa|Kantor_Instalasi|Tandon_Kantor|Ruang_Genset|Perpipaan|Lampu_Surya|Dinding_Penahan|Gubuk_Kerja/);
     proj(-3.12, 2, 0.34, /Lantai_Dermaga|Tiang_Pancang|Lampu_Dermaga|Titian|Dermaga_Apung|Tiang_Tambat|Kapal_Nelayan/);
     proj(0.42, 3, 0.42, /Bangunan_Dermaga|Gerbang_Dermaga|Bangunan_Pesisir/);
-    (DATA.shade || []).forEach(([y, op, name], i) => proj(y + 0.06, 4 + i, op, new RegExp('^' + name + ' '), 0.3));   // fasilitas zona timur, masing-masing di tapak datarnya
+    (DATA.shade || []).forEach(([y, op, name], i) => proj(y + 0.06, 4 + i, op, new RegExp('^' + name + ' '), 0.3));   // fasilitas zona barat, masing-masing di tapak datarnya
   }
   function proj(y0, ref, op, rx, lift) {   // lift: lantai rendah tidak ikut dibayangkan
     const d = sunDirL, kx = d.x / d.y, kz = d.z / d.y, list = [];
@@ -261,7 +259,7 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
     // hutan bakau di dermaga: [x, y, z, jari-jari, putar, terang]
     const B = (DATA.bakau || []).map(b => ({ b, x: b[0], y: b[1], z: b[2] }));
     if (B.length && geo.Bakau && geo.Bakau_Jauh) makeLOD([{ geometry: geo.Bakau, material }], { geometry: geo.Bakau_Jauh, material }, B, t => { Q.setFromAxisAngle(UP, t.b[4]); return M.compose(P.set(t.x, t.y, t.z), Q, S.set(t.b[3], t.b[3] * 1.15, t.b[3])); }, 85, 90, 'Hutan Bakau', t => t.b[5]);
-    // hutan di sekeliling zona timur: tajuk besar
+    // hutan di sekeliling zona barat: tajuk besar
     const R = (DATA.hutan || []).map(b => ({ b, x: b[0], y: b[1], z: b[2] }));
     if (R.length && geo.Rimba && geo.Bakau_Jauh) makeLOD([{ geometry: geo.Rimba, material }], { geometry: geo.Bakau_Jauh, material }, R, t => { Q.setFromAxisAngle(UP, t.b[4]); return M.compose(P.set(t.x, t.y, t.z), Q, S.set(t.b[3], t.b[3] * 1.1, t.b[3])); }, 90, 36, 'Hutan', t => t.b[5], geo.Rimba_Sedang && { geometry: geo.Rimba_Sedang, material, radius: 300, cap: 260 });
     // pohon alpukat: model rapat untuk yang dekat, siluet ringan untuk yang jauh
@@ -285,5 +283,6 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
   function setHome(i) { hideShade(homeIdx, false); homeIdx = i; houseLOD.hidden = i; hideShade(i, true); place(); }
 
   return { group, doneList, total: doneList.length + shellList.length, useDetailed, setHome, addModel, addPlants, surfaceY, roadDist, updateLOD, addShade, grain, sea, get pick() { return [...houseLOD.near, houseLOD.far]; }, get homeIdx() { return homeIdx; },
+    utaraDunia: () => new THREE.Vector3(DATA.utara[0], 0, DATA.utara[1]).transformDirection(group.matrixWorld),
     toWorld: (x, y, z) => group.localToWorld(new THREE.Vector3(x, y, z)) };
 }

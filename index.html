@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Rumah Transmigrasi 3D</title>
-<meta name="claude:search" content="Penampil 3D interaktif sebuah rumah transmigrasi beratap seng biru dengan lisplang kuning dan menara air bertandon merah, lengkap dengan bagian dalamnya, di tengah kawasan permukiman tepi laut berisi ratusan rumah serupa, jalan melengkung, zona timur hasil rekonstruksi foto drone (sekolah, SMK, taman, plaza, mess, pemakaman, TPS3R), bukit, sabuk mangrove dan pulau bakau. Mode Kawasan untuk melihat seluruh permukiman dari udara dan mengetuk rumah untuk mendekat; mode Eksterior untuk memutar rumah dari luar; ada animasi masuk seperti peta jalan 3D, dari udara turun ke depan rumah lalu berjalan masuk lewat pintu; halaman rumahnya lengkap dengan teras, carport, pot bunga, dan kebun sayur; mode Interior untuk membuka atap, melihat denah, lalu masuk ke ruang tamu, kamar, dan kamar mandi sambil melihat sekeliling lewat panorama 360 derajat hasil render realistis. Tampilan maket arsitektur satu layar, cocok dibuka di ponsel.">
+<meta name="claude:search" content="Penampil 3D interaktif sebuah rumah transmigrasi beratap seng biru dengan lisplang kuning dan menara air bertandon merah, lengkap dengan bagian dalamnya, di tengah kawasan permukiman tepi laut berisi ratusan rumah serupa, jalan melengkung, zona barat hasil rekonstruksi foto drone (sekolah, SMK, taman, plaza, mess, pemakaman, TPS3R), bukit, sabuk mangrove dan pulau bakau. Mode Kawasan untuk melihat seluruh permukiman dari udara dan mengetuk rumah untuk mendekat; mode Eksterior untuk memutar rumah dari luar; ada animasi masuk seperti peta jalan 3D, dari udara turun ke depan rumah lalu berjalan masuk lewat pintu; halaman rumahnya lengkap dengan teras, carport, pot bunga, dan kebun sayur; mode Interior untuk membuka atap, melihat denah, lalu masuk ke ruang tamu, kamar, dan kamar mandi sambil melihat sekeliling lewat panorama 360 derajat hasil render realistis. Tampilan maket arsitektur satu layar, cocok dibuka di ponsel.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600&family=Barlow:wght@400;500;600&display=swap">
 <style>
 /* Tata letak: kanvas 3D sepenuh layar; judul di kiri atas, kontrol sudut pandang di bawah, panel ukuran lipat di kanan atas. */
@@ -78,7 +78,7 @@ body.intro .modes,body.intro .play,body.intro details.dims{display:none}
         <dt>Menara air</dt><dd>2,6 m</dd>
       <dt>Tinggi tapak rumah</dt><dd>0–31 m dpl</dd>
       </dl>
-      <small>Kawasan dibangun di Blender sebagai adaptasi dari foto udara, bukan peta terukur: letak jalan, jumlah rumah, dan ketinggian lahan hanya mendekati. Ukuran rumah estimasi dari foto dan cuplikan video, bukan gambar kerja. Pembagian ruang disimpulkan dari cuplikan video dan letak pintu-jendela; perabot interiornya usulan desain minimalis modern, bukan kondisi rumah saat ini.</small>
+      <small>Letak jalan, garis pantai, dan pulau mengikuti peta OpenStreetMap (© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>), bukan peta resmi atau hasil ukur. Dari 616 rumah, 408 letaknya dibaca dari foto udara dan foto drone; 208 lainnya diisi mengikuti jalan. Ketinggian lahan hanya perkiraan. Ukuran rumah estimasi dari foto dan cuplikan video, bukan gambar kerja. Pembagian ruang disimpulkan dari cuplikan video dan letak pintu-jendela; perabot interiornya usulan desain minimalis modern, bukan kondisi rumah saat ini.</small>
     </details>
   </div>
   <div class="modes" role="group" aria-label="Mode tampilan">
@@ -103,7 +103,11 @@ body.intro .modes,body.intro .play,body.intro details.dims{display:none}
 body.intro #skip{display:block}
 @media (max-width:640px){.dock{left:8px;right:8px;bottom:max(10px,env(safe-area-inset-bottom))}.bar{flex-wrap:nowrap;justify-content:flex-start;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}.bar::-webkit-scrollbar{display:none}.bar button{flex:none}.bar .sep{flex:none}.title p{display:none}}
 body.intro .bar,body.intro #pick{display:none}
+#kompas{position:fixed;right:14px;top:calc(max(14px,env(safe-area-inset-top)) + 48px);width:46px;height:46px;border-radius:50%;background:rgba(20,28,36,.62);color:#fff;pointer-events:none;z-index:4}
+#kompas svg{display:block;width:46px;height:46px}
+body.intro #kompas{display:none}
 </style>
+<div id="kompas" role="img" aria-label="Kompas: panah menunjuk utara"><svg viewBox="-23 -23 46 46"><g id="jarum"><path d="M0-17 5.5 0H-5.5Z" fill="#ff5a45"/><path d="M0 17 5.5 0H-5.5Z" fill="#dfe6ec"/></g></svg></div>
 <div class="dock">
   <div id="pick" role="status" aria-live="polite">&nbsp;</div>
   <button type="button" id="skip">Lewati animasi</button>
@@ -111,8 +115,8 @@ body.intro .bar,body.intro #pick{display:none}
     <button type="button" data-go="kfoto" aria-pressed="true">Seperti foto udara</button>
     <button type="button" data-go="kpeta" aria-pressed="false">Peta dari atas</button>
     <button type="button" data-go="ksemua" aria-pressed="false">Seluruh kawasan</button>
-    <button type="button" data-go="kzona" aria-pressed="false">Zona timur</button>
-    <button type="button" data-go="ksore" aria-pressed="false">Dari selatan</button>
+    <button type="button" data-go="kzona" aria-pressed="false">Zona barat</button>
+    <button type="button" data-go="ksore" aria-pressed="false">Dari utara</button>
     <button type="button" data-go="ksek" aria-pressed="false">Sekolah</button>
     <button type="button" data-go="krth" aria-pressed="false">RTH</button>
     <button type="button" data-go="kplaza" aria-pressed="false">Plaza RTP</button>
@@ -254,31 +258,32 @@ controls.dampingFactor = 0.08;
 controls.autoRotateSpeed = 1.2;
 
 // Koordinat: Blender (x, y, z) -> three (x, z, -y); depan rumah menghadap +z. Lantai rumah di y = 0.3.
+const jarum = document.getElementById('jarum'), _kf = new THREE.Vector3(), _ku = new THREE.Vector3();
 const HOME = [0, 1.9, -3.2], EYE = 1.8;
 const kv = (p, t) => ({ mode: 'kaw', k: [p, t] });   // koordinat kawasan, diubah ke dunia saat dipakai
 const VIEWS = {
-  kfoto:    kv([50, 350, 700], [0, 12, -60]),
-  kpeta:    kv([420, 1560, 262], [420, 0, 252]),
-  klaut:    kv([180, 170, -980], [0, 0, 0]),
-  kbukit:   kv([-470, 125, 600], [-150, 25, 150]),
-  ksemua: kv([420, 640, 1190], [560, 0, 190]),
-  kzona: kv([232, 300, 236], [640, 10, 372]),
-  ksore: kv([357, 128, 698], [560, 18, 572]),
-  ksek: kv([800, 72, 425], [858, 19, 345]),
-  krth: kv([918, 74, 545], [1006, 22, 474]),
-  kplaza: kv([990, 58, -88], [1062, 20, 4]),
-  ksmk: kv([172, 72, 672], [236, 30, 548]),
-  kmess: kv([142, 62, 566], [28, 32, 515]),
-  kmakam: kv([-22, 48, 462], [-68, 30, 524]),
-  ktps: kv([1384, 44, 52], [1328, 21, 4]),
-  kmus: kv([262, 37, 302], [240, 22, 270]),
-  kplot: kv([470, 150, 330], [610, 8, 60]),
-  kderm:    kv([392, 44, -432], [428, -4, -288]),
-  kkapal:   kv([371, 9, -298], [419, -2, -325]),
-  kpangkal: kv([424, 13, -262], [446, 1.5, -190]),
-  kair:     kv([549.5, 62, 333.5], [491, 17, 327]),
-  kair2:    kv([536.5, 25.5, 331], [494, 19.2, 325]),
-  kair3:    kv([505, 23.5, 353], [490, 18.6, 346]),
+  kfoto:    kv([460.5, 157.8, 503.8], [130.8, 5.7, 243.6]),
+  kpeta:    kv([407.4, 1720, 205.3], [405, 0, 215]),
+  klaut:    kv([-20, 130, -640], [60, 5, 60]),
+  kbukit:   kv([330, 78, 610], [150, 12, 330]),
+  ksemua: kv([330, 560, 1050], [440, 0, 200]),
+  kzona: kv([198.5, 300, 201.9], [536.4, 10, 315.0]),
+  ksore: kv([307.3, 118, 630.9], [506.9, 14, 478.2]),
+  ksek: kv([680.7, 72, 366.2], [726.3, 19, 294.4]),
+  krth: kv([794.3, 74, 472.3], [872.7, 22, 416.3]),
+  kplaza: kv([846.3, 58, -70.9], [913.4, 20, 7.7]),
+  ksmk: kv([132.4, 56.2, 668.0], [161.9, 16.2, 580.4]),
+  kmess: kv([30.0, 47.9, 494.7], [-18.3, 15.9, 561.8]),
+  kmakam: kv([-65.6, 40.0, 497.5], [-100.4, 18.0, 544.2]),
+  ktps: kv([1199.1, 44, 55.1], [1145.5, 21, 16.9]),
+  kmus: kv([224.2, 34.4, 260.1], [205.4, 19.4, 231.0]),
+  kplot: kv([466.6, 130, 278.1], [528.3, 6, 29.6]),
+  kderm:    kv([-27.3, 44, -411.8], [55.4, -4, -288.5]),
+  kkapal:   kv([-1.6, 9, -278.6], [34.4, -2, -320.3]),
+  kpangkal: kv([60.5, 13, -262.7], [105.6, 1.5, -202.5]),
+  kair:     kv([457.9, 63.3, 281.1], [411.9, 18.3, 276.8]),
+  kair2:    kv([447.4, 26.8, 279.2], [414.3, 20.5, 275.1]),
+  kair3:    kv([421.2, 24.8, 298.3], [409.9, 19.9, 292.8]),
   foto:     { mode: 'ext', pos: [-6.4, 2.5, 11.2], tgt: [0.4, 1.7, -1.5] },
   terasd:   { mode: 'ext', pos: [-4.7, 1.95, 3.7], tgt: [0.5, 1.2, -0.2] },
   depan:    { mode: 'ext', pos: [0.6, 2.4, 13.5], tgt: HOME },
@@ -744,6 +749,7 @@ renderer.setAnimationLoop(now => {
   yard.visible = !panoName && dHome < 320 || panoFade !== null;
   if (!panoName && now - lodAt > 250) { lodAt = now; K.updateLOD(camera.position); }
   if (K.sea.material.normalMap && !reduceMotion) { K.sea.material.normalMap.offset.x = now * 0.000004; K.sea.material.normalMap.offset.y = now * 0.0000025; }
+  { const n = K.utaraDunia(), f = camera.getWorldDirection(_kf), a = Math.atan2(n.x, -n.z) - Math.atan2(f.x, -f.z), up = Math.abs(f.y) > 0.98; let b = a; if (up) { const u = _ku.set(0, 1, 0).applyQuaternion(camera.quaternion); b = Math.atan2(n.x, -n.z) - Math.atan2(u.x, -u.z); } jarum.setAttribute('transform', `rotate(${(b * 57.2958).toFixed(1)})`); }
   marker.visible = !looking && !intro && dHome > 55;
   marker.scale.setScalar(Math.min(60, Math.max(1.5, dHome / 26)));
   const near = looking || intro ? 0.07 : dHome > 120 ? 2 : 0.3;
