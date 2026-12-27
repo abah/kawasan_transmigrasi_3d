@@ -219,7 +219,7 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
       if (/^(Daratan|Perbukitan|Pulau)/.test(o.name)) rupaJauh(o);
       if (/^(Tiang_Listrik|Tiang_Zona|Lampu_Jalan)/.test(o.name)) /Tiang_Listrik/.test(o.name) && o.material.name === 'Baja Rangka' ? tipis(o, 60, 190) : tipis(o, 130, 420);
       if (/^(Atap|Kanopi Kapal|Tenda|Terpal Biru)/.test(o.material.name) && !o.material.userData.c && !o.material.map) { o.material.userData.c = 1; o.material.roughness = 0.5; }
-      if (o.name === 'Lahan_Sambungan') { o.material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.25, 0.285, 0.165, THREE.SRGBColorSpace), roughness: 1 }); tempel(o.material, 'sambungan', grain, { fc: 'diffuseColor.rgb *= 0.30 + 0.5 * texture2D(tGrain, vDw.xz / 310.0).r + 0.5 * texture2D(tGrain, vDw.zx / 77.0).r + 0.4 * texture2D(tGrain, vDw.xz / 23.0).r;' }); return; }
+      if (o.name === 'Lahan_Sambungan') { o.material = new THREE.MeshStandardMaterial({ color: (location.hash === '#eksisting' ? new THREE.Color().setRGB(0.25, 0.285, 0.165, THREE.SRGBColorSpace) : new THREE.Color().setRGB(0.20, 0.30, 0.17, THREE.SRGBColorSpace)), roughness: 1 }); tempel(o.material, 'sambungan', grain, { fc: 'diffuseColor.rgb *= 0.30 + 0.5 * texture2D(tGrain, vDw.xz / 310.0).r + 0.5 * texture2D(tGrain, vDw.zx / 77.0).r + 0.4 * texture2D(tGrain, vDw.xz / 23.0).r;' }); return; }
       if (/^Lahan/.test(o.name)) { o.material.bumpMap = grain; o.material.bumpScale = 2.6; o.material.roughness = 1; if (o.material.map) o.material.map.anisotropy = 8; addDetail(o.material, grain, { a: 5.3, b: 1.35, c: 47, amp: 0.55, tanah: 1 }); }
       if (/^Jalan/.test(o.name)) rupaJalan(o.material);
     });
