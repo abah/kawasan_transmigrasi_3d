@@ -76,9 +76,9 @@ body.intro .modes,body.intro .play,body.intro details.dims{display:none}
         <dt>Kamar belakang</dt><dd>2,6 × 3,4 m</dd>
         <dt>Kamar mandi</dt><dd>1,3 × 1,6 m</dd>
         <dt>Menara air</dt><dd>2,6 m</dd>
-      <dt>Tinggi tapak rumah</dt><dd>0–31 m dpl</dd>
+      <dt>Tinggi tapak rumah</dt><dd>14–30 m di atas laut (perkiraan)</dd>
       </dl>
-      <small>Letak jalan, garis pantai, dan pulau mengikuti peta OpenStreetMap (© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>), bukan peta resmi atau hasil ukur. Dari 616 rumah, 408 letaknya dibaca dari foto udara dan foto drone; 208 lainnya diisi mengikuti jalan. Ketinggian lahan hanya perkiraan. Ukuran rumah estimasi dari foto dan cuplikan video, bukan gambar kerja. Pembagian ruang disimpulkan dari cuplikan video dan letak pintu-jendela; perabot interiornya usulan desain minimalis modern, bukan kondisi rumah saat ini.</small>
+      <small>Letak jalan, garis pantai, dan pulau mengikuti peta OpenStreetMap (© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>), bukan peta resmi atau hasil ukur. Dari 503 rumah, 491 letaknya dibaca dari foto udara dan foto drone; 12 lainnya diisi mengikuti jalan. Ketinggian lahan hanya perkiraan. Ukuran rumah estimasi dari foto dan cuplikan video, bukan gambar kerja. Pembagian ruang disimpulkan dari cuplikan video dan letak pintu-jendela; perabot interiornya usulan desain minimalis modern, bukan kondisi rumah saat ini.</small>
     </details>
   </div>
   <div class="modes" role="group" aria-label="Mode tampilan">
@@ -169,7 +169,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import MODEL_B64 from './model.js';
-import { buildKawasan, addDetail } from './kawasan.js';
+import { buildKawasan, addDetail, rupaAtap } from './kawasan.js';
 import KAW_DATA from './kawasan-data.js';
 import KAW_B64 from './kawasan-model.js';
 import TAN_B64 from './tanaman-model.js';
@@ -196,37 +196,40 @@ renderer.toneMappingExposure = 1.05;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const HORIZON = new THREE.Color(0xd3dbe0);
-scene.fog = new THREE.Fog(HORIZON, 450, 4600);
-// langit: gradasi, sinar matahari, dan awan tipis
+const KABUT = new THREE.Color(0xb8c8cf);
+scene.fog = new THREE.Fog(KABUT, 1, 3500);   // rumus kabut ada di kawasan.js (fog_fragment)
+// langit tropis lembap: pucat di cakrawala, biru muda di atas, awan tipis. Warna ditulis langsung sebagai warna layar supaya menyatu dengan kabut.
 const SUN_DIR = new THREE.Vector3(-11, 16, 12).normalize();
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false, fog: false,
-  uniforms: { top: { value: new THREE.Color(0x5f97d3) }, bottom: { value: HORIZON }, sunDir: { value: SUN_DIR.clone() } },
-  vertexShader: 'varying vec3 p; void main(){ p = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-  fragmentShader: `uniform vec3 top; uniform vec3 bottom; uniform vec3 sunDir; varying vec3 p;
+  uniforms: { kabut: { value: new THREE.Vector3(0.722, 0.784, 0.812) }, sunDir: { value: SUN_DIR.clone() }, lin: { value: 0 } },
+  vertexShader: 'varying vec3 p; void main(){ p = position; vec4 q = projectionMatrix * vec4(mat3(modelViewMatrix) * position, 1.0); gl_Position = q.xyww; }',
+  fragmentShader: `uniform vec3 kabut; uniform vec3 sunDir; uniform float lin; varying vec3 p;
     float h2(vec2 v){ return fract(sin(dot(v, vec2(127.1, 311.7))) * 43758.5453); }
     float ns(vec2 v){ vec2 i = floor(v), f = fract(v); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }
-    float fbm(vec2 v){ float a = 0.5, s = 0.0; for (int i = 0; i < 5; i++) { s += a * ns(v); v = v * 2.03 + 7.1; a *= 0.5; } return s; }
-    void main(){ vec3 d = normalize(p); float h = clamp(d.y, 0.0, 1.0); vec3 c = mix(bottom, top, pow(h, 0.5));
-      if (d.y > 0.015) { vec2 q = d.xz / (d.y + 0.12) * 1.5; float n = fbm(q + fbm(q * 0.6) * 0.8); float cl = smoothstep(0.50, 0.78, n) * smoothstep(0.015, 0.16, d.y);
-        float sh = fbm(q + sunDir.xz * 0.22); c = mix(c, mix(vec3(0.74, 0.79, 0.85), vec3(1.0), clamp(1.25 - sh * 0.95, 0.0, 1.0)), cl * 0.85); }
-      float s = max(dot(d, normalize(sunDir)), 0.0); c += vec3(1.0, 0.9, 0.7) * (pow(s, 900.0) * 3.0 + pow(s, 24.0) * 0.14); gl_FragColor = vec4(c, 1.0);
-      #include <tonemapping_fragment>
-      #include <colorspace_fragment>
-    }`
+    float fbm(vec2 v){ float a = 0.5, s = 0.0; for (int i = 0; i < 4; i++) { s += a * ns(v); v = v * 2.03 + 7.1; a *= 0.5; } return s; }
+    void main(){ vec3 d = normalize(p); float h = max(d.y, 0.0);
+      vec3 c = mix(mix(kabut, vec3(0.815, 0.870, 0.885), smoothstep(0.0, 0.07, h)), vec3(0.560, 0.705, 0.825), smoothstep(0.10, 0.85, h));
+      if (d.y > 0.02) { vec2 q = d.xz / (d.y + 0.22) * 1.25; float n = fbm(q + 0.7 * ns(q * 0.7)), aw = smoothstep(0.36, 0.70, n) * smoothstep(0.02, 0.24, d.y);
+        c = mix(c, mix(vec3(0.94, 0.955, 0.965), vec3(0.755, 0.805, 0.840), smoothstep(0.52, 0.86, n)), aw * 0.72); }
+      float s = max(dot(d, normalize(sunDir)), 0.0); c += vec3(1.0, 0.95, 0.85) * (pow(s, 700.0) * 0.5 + pow(s, 14.0) * 0.10);
+      c += (h2(gl_FragCoord.xy) - 0.5) / 255.0;
+      gl_FragColor = vec4(lin > 0.0 ? pow(c, vec3(2.2)) * lin + vec3(3.0, 2.7, 2.1) * pow(s, 400.0) : c, 1.0); }`
 });
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), skyMat));
+{ const langit = new THREE.Mesh(new THREE.SphereGeometry(5000, 32, 16), skyMat); langit.frustumCulled = false; langit.renderOrder = 5; scene.add(langit); }   // digambar terakhir: hanya piksel yang benar-benar langit
 { // cahaya lingkungan dari langit yang sama, supaya kaca, cat, dan logam memantulkan sekitarnya
-  const es = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer), sm = skyMat.clone(); sm.uniforms.sunDir.value = SUN_DIR.clone(); sm.uniforms.top.value = new THREE.Color(0x5f97d3).multiplyScalar(0.62); sm.uniforms.bottom.value = HORIZON.clone().multiplyScalar(0.6); sm.fragmentShader = sm.fragmentShader.replace('cl * 0.85', 'cl * 0.3');
-  es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), sm)); const gr = new THREE.Mesh(new THREE.CircleGeometry(49, 24), new THREE.MeshBasicMaterial({ color: 0x6e5f4c })); gr.rotation.x = -Math.PI / 2; gr.position.y = -2; es.add(gr);
+  const es = new THREE.Scene(), pm = new THREE.PMREMGenerator(renderer), sm = skyMat.clone(); sm.uniforms.lin.value = 0.86;
+  es.add(new THREE.Mesh(new THREE.SphereGeometry(50, 24, 12), sm)); const gr = new THREE.Mesh(new THREE.CircleGeometry(49, 24), new THREE.MeshBasicMaterial({ color: 0x7a6858 })); gr.rotation.x = -Math.PI / 2; gr.position.y = -2; es.add(gr);
   scene.environment = pm.fromScene(es, 0.02).texture; pm.dispose();
 }
 
 const K = buildKawasan(THREE, KAW_DATA);
+{ // butiran tanah jarak dekat, diolah dari foto
+  const tl = new THREE.TextureLoader(); Promise.all([tl.loadAsync('./detail_tanah.jpg'), tl.loadAsync('./detail_normal.jpg')]).then(([warna, normal]) => K.aturTanah({ warna, normal, ukuran: 6, kuat: 0.9, kuatNormal: 0.7, jauh: 110 })).catch(() => {});
+}
 scene.add(K.group);
-scene.add(new THREE.HemisphereLight(0xe4eef8, 0xc9b79e, 0.35));
-const sun = new THREE.DirectionalLight(0xfff0d8, 3.0);
+scene.add(new THREE.HemisphereLight(0xe8f0f6, 0xbfa88f, 0.55));
+const sun = new THREE.DirectionalLight(0xfff3e2, 2.1);
 sun.position.set(-11, 16, 12);
 sun.target.position.set(0, 0, -4.5);
 sun.castShadow = true;
@@ -262,7 +265,7 @@ const jarum = document.getElementById('jarum'), _kf = new THREE.Vector3(), _ku =
 const HOME = [0, 1.9, -3.2], EYE = 1.8;
 const kv = (p, t) => ({ mode: 'kaw', k: [p, t] });   // koordinat kawasan, diubah ke dunia saat dipakai
 const VIEWS = {
-  kfoto:    kv([460.5, 157.8, 503.8], [130.8, 5.7, 243.6]),
+  kfoto:    kv([468.5, 185.2, 508.0], [138.5, 24.3, 248.2]),
   kpeta:    kv([407.4, 1720, 205.3], [405, 0, 215]),
   klaut:    kv([-20, 130, -640], [60, 5, 60]),
   kbukit:   kv([330, 78, 610], [150, 12, 330]),
@@ -521,10 +524,10 @@ function drapeYard() {
 // penanda rumah terpilih, terlihat dari udara
 const marker = new THREE.Group();
 {
-  const gold = new THREE.MeshBasicMaterial({ color: 0xf2b21d, fog: false, depthTest: false });
+  const gold = new THREE.MeshBasicMaterial({ color: 0xf2b21d, fog: false, depthTest: false, transparent: true });
   const cone = new THREE.Mesh(new THREE.ConeGeometry(0.5, 1.3, 20), gold); cone.rotation.x = Math.PI; cone.position.y = 0.65;
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.62, 20, 12), gold); ball.position.y = 1.7;
-  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, depthTest: false })); dot.position.y = 1.7;
+  const dot = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false, depthTest: false, transparent: true })); dot.position.y = 1.7;
   cone.renderOrder = ball.renderOrder = 10; dot.renderOrder = 11;
   marker.add(cone, ball, dot);
   marker.position.set(0, 7.5, -3.5);
@@ -603,7 +606,7 @@ try {
       if (!o.isMesh) return;
       const isGround = /^Tanah/.test(o.name);
       if (isGround) o.visible = false;                       // tanah diganti lahan kawasan
-      if (o.material.name === 'Atap Seng Biru') o.material.side = THREE.DoubleSide;
+      if (o.material.name === 'Atap Seng Biru') { o.material.side = THREE.DoubleSide; if (!o.material.userData.d) { o.material.userData.d = 1; rupaAtap(o.material, K.grain); } }
       if (o.material.name === 'Dinding Putih' && !o.material.userData.d) { o.material.userData.d = 1; addDetail(o.material, K.grain, { wall: true }); }
       if (/Gorden|Seprai|Taplak|Plastik/.test(o.material.name)) o.material.side = THREE.DoubleSide;
       o.castShadow = !isGround;
@@ -619,7 +622,7 @@ try {
     const byMat = new Map();
     gltf.scene.traverse(o => {
       // perabot dan detail kecil di dalam tidak ikut digandakan (tidak terlihat dari luar, dan berat)
-      if (!o.isMesh || /^(Tanah|Isi_|Sofa|Gorden|Kulkas|Wadah|Kardus|Kasur|Keset|Saklar|Stopkontak|Dudukan|Kusen_Pintu_Kamar|Pintu_Kamar|Lampu_Ruang)/.test(o.name)) return;
+      if (!o.isMesh || /^(Tanah|Menara_Air|Tandon_Air|Pipa_Air|Isi_|Sofa|Gorden|Kulkas|Wadah|Kardus|Kasur|Keset|Saklar|Stopkontak|Dudukan|Kusen_Pintu_Kamar|Pintu_Kamar|Lampu_Ruang)/.test(o.name)) return;
       let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       g.applyMatrix4(o.matrixWorld);
       Object.keys(g.attributes).forEach(k => { if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k); });
@@ -710,7 +713,7 @@ renderer.domElement.addEventListener('pointerup', e => {
   pick.classList.add('on');
   outline = new THREE.BoxHelper(hit.object, 0xf0b63a);
   outline.material.depthTest = false;
-  outline.material.fog = false;
+  outline.material.fog = false; outline.renderOrder = 12;
   scene.add(outline);
 });
 
@@ -748,11 +751,11 @@ renderer.setAnimationLoop(now => {
   const dHome = camera.position.distanceTo(HOUSE_C);
   yard.visible = !panoName && dHome < 320 || panoFade !== null;
   if (!panoName && now - lodAt > 250) { lodAt = now; K.updateLOD(camera.position); }
-  if (K.sea.material.normalMap && !reduceMotion) { K.sea.material.normalMap.offset.x = now * 0.000004; K.sea.material.normalMap.offset.y = now * 0.0000025; }
+  K.riak(reduceMotion ? 0 : now, skyMat.uniforms.sunDir.value);
   { const n = K.utaraDunia(), f = camera.getWorldDirection(_kf), a = Math.atan2(n.x, -n.z) - Math.atan2(f.x, -f.z), up = Math.abs(f.y) > 0.98; let b = a; if (up) { const u = _ku.set(0, 1, 0).applyQuaternion(camera.quaternion); b = Math.atan2(n.x, -n.z) - Math.atan2(u.x, -u.z); } jarum.setAttribute('transform', `rotate(${(b * 57.2958).toFixed(1)})`); }
   marker.visible = !looking && !intro && dHome > 55;
   marker.scale.setScalar(Math.min(60, Math.max(1.5, dHome / 26)));
-  const near = looking || intro ? 0.07 : dHome > 120 ? 2 : 0.3;
+  const near = looking || intro ? 0.07 : dHome > 120 ? Math.min(12, Math.max(2, Math.floor((camera.position.y - (K.surfaceY(camera.position) ?? 0) - 50) / 12))) : 0.3;   // makin tinggi, makin jauh bidang dekatnya: kedalaman lebih teliti, tepi jauh tidak berkedip
   if (camera.near !== near) { camera.near = near; camera.updateProjectionMatrix(); }
   renderer.render(scene, camera);
 });
