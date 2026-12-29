@@ -29,9 +29,9 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline
 </style>
 <script>
 // Pemuat bertahap: hanya versi yang dipilih yang diunduh; sisanya menyusul sesudah peta tampil.
-var rempang=(()=>{const V={"rumah.glb.gz": "b9235478", "pohon.glb.gz": "f57a6fef", "halaman.glb.gz": "d44c615b", "kawasan-progresif.glb.gz": "c21438a3", "tanah-progresif.webp": "9f8be3b4", "kawasan-eksisting.glb.gz": "db76b58c", "tanah-eksisting.webp": "9b05d429", "patriot.glb.gz": "a7c8bf1c", "data-progresif.js": "fee073f6", "data-eksisting.js": "1b87adca", "aplikasi.js": "1552432e", "sampul-eksisting-datar.webp": "059304f3", "sampul-eksisting-tegak.webp": "a53cf681", "sampul-progresif-datar.webp": "9200cadf", "sampul-progresif-tegak.webp": "fb9651af"},U={"rumah": 624501, "pohon": 402952, "halaman": 1423720, "kawasan-progresif": 1170317, "kawasan-eksisting": 1453369, "patriot": 514513};
-const versi=new URLSearchParams(location.hash.slice(1)).get("versi")==="progresif"?"progresif":"eksisting";
-const alamat=n=>n+(V[n]?"?v="+V[n]:""),utama=["kawasan-"+versi,"rumah","pohon"],dapat={},janji={};let siap,sudah=0;
+var rempang=(()=>{const V={"rumah.glb.gz": "b9235478", "pohon.glb.gz": "f57a6fef", "halaman.glb.gz": "d44c615b", "kawasan-progresif.glb.gz": "c21438a3", "tanah-progresif.webp": "9f8be3b4", "kawasan-eksisting.glb.gz": "db76b58c", "tanah-eksisting.webp": "9b05d429", "patriot.glb.gz": "a7c8bf1c", "data-progresif.js": "fee073f6", "data-eksisting.js": "1b87adca", "aplikasi.js": "d469c956", "sampul-eksisting-datar.webp": "059304f3", "sampul-eksisting-tegak.webp": "a53cf681", "sampul-progresif-datar.webp": "9200cadf", "sampul-progresif-tegak.webp": "fb9651af", "data-proyeksi.js": "e5a1f007", "proyeksi.glb.gz": "3c8bbfbf"},U={"rumah": 624501, "pohon": 402952, "halaman": 1423720, "kawasan-progresif": 1170317, "kawasan-eksisting": 1453369, "patriot": 514513, "proyeksi": 133108};
+const par=(()=>{let h=location.hash.slice(1);if(!h)try{const[t,v]=JSON.parse(sessionStorage.getItem("rempang-pilih")||"[0]");Date.now()-t<15000&&(h=v)}catch{}return new URLSearchParams(h)})(),ingat=v=>{try{sessionStorage.setItem("rempang-pilih",JSON.stringify([Date.now(),v]))}catch{}},pilih=par.get("versi"),versi=["eksisting","progresif","proyeksi"].includes(pilih)?pilih:"eksisting",dasar=versi==="proyeksi"?"progresif":versi;
+const alamat=n=>n+(V[n]?"?v="+V[n]:""),utama=["kawasan-"+dasar,"rumah","pohon"].concat(versi==="proyeksi"?["proyeksi"]:[]),dapat={},janji={};let siap,sudah=0;
 const total=utama.reduce((a,n)=>a+U[n],0);
 const tulis=()=>{const t=document.getElementById("statusText");if(!t||sudah)return;const p=Math.min(1,utama.reduce((a,n)=>a+(dapat[n]||0),0)/total);t.textContent=p<1?"Memuat peta\u2026 "+Math.floor(p*100)+"%":"Menyusun peta\u2026"};
 async function ambil(n){const bisa=typeof DecompressionStream==="function",r=await fetch(bisa?alamat(n+".glb.gz"):n+".glb");if(!r.ok)throw Error(n+" "+r.status);
@@ -41,8 +41,16 @@ const muat=n=>janji[n]||(janji[n]=ambil(n).catch(()=>new Promise(r=>setTimeout(r
 const tampil=new Promise(r=>{siap=f=>{sudah=1;hasil.boleh=true;requestAnimationFrame(()=>requestAnimationFrame(()=>{f();setTimeout(r,250)}))}});
 utama.forEach(n=>muat(n).catch(()=>{}));
 for(const n of["data-"+versi+".js","aplikasi.js"]){const l=document.createElement("link");l.rel="preload";l.as="script";l.href=alamat(n);document.head.append(l)}
-const hasil={versi,alamat,muat,tampil,siap,boleh:false,jalankan(){tulis();const t=document.getElementById("status");t&&t.classList.add(versi);for(const n of["data-"+versi+".js","aplikasi.js"]){const e=document.createElement("script");e.async=false;e.src=alamat(n);e.onerror=()=>{sudah=1;document.getElementById("statusText").textContent="Halaman gagal dimuat. Periksa sambungan internet, lalu muat ulang."};document.body.append(e)}}};return hasil})();
+const hasil={versi,dasar,par,ingat,alamat,muat,tampil,siap,boleh:false,jalankan(){tulis();document.body.classList.add("v-"+versi);const t=document.getElementById("status");t&&t.classList.add(versi);for(const n of["data-"+versi+".js","aplikasi.js"]){const e=document.createElement("script");e.async=false;e.src=alamat(n);e.onerror=()=>{sudah=1;document.getElementById("statusText").textContent="Halaman gagal dimuat. Periksa sambungan internet, lalu muat ulang."};document.body.append(e)}}};return hasil})();
 </script>
+<style>
+.pro{display:none!important}body.v-proyeksi .bar .pro{display:block!important}body.v-proyeksi #barKaw>[data-go]:not(.pro):not([data-go=kfoto]):not([data-go=kpeta]):not([data-go=ksore]):not([data-go=ksek]):not([data-go=kderm]):not([data-go=foto]){display:none}body.v-proyeksi small.pro{display:block!important;margin-bottom:8px}
+body.v-proyeksi #ketProyeksi{display:flex!important;align-items:center;gap:10px;background:#102c34ed;color:#fff;border-radius:10px;padding:7px 8px 7px 12px;font-size:12.5px;line-height:1.35;max-width:100%}
+#ketProyeksi button{flex:none;border:0;border-radius:7px;background:#d6f59f;color:#102c34;font-weight:650;font-size:12px;padding:0 10px;min-height:34px;cursor:pointer}
+body.intro #ketProyeksi{display:none!important}.versions button#proyeksi[aria-pressed=true]{background:#0d5fa8}
+@media(max-width:640px){.versions button{padding:10px 9px!important;font-size:12.5px!important}}
+#status.proyeksi{background:#b9cbd0 url(sampul-proyeksi-datar.webp) center/cover}@media(orientation:portrait){#status.proyeksi{background-image:url(sampul-proyeksi-tegak.webp)}}
+</style>
 </head>
 <body>
 
@@ -82,7 +90,8 @@ body.intro .modes,body.intro .play,body.intro details.dims{display:none}
   <div class="row">
     <div class="title"><div class="versions" role="group" aria-label="Versi peta">
 <button id="eksisting" aria-pressed="true" disabled>Eksisting</button>
-<button id="progresif" aria-pressed="false" disabled>Progresif</button></div>
+<button id="progresif" aria-pressed="false" disabled>Progresif</button>
+<button id="proyeksi" aria-pressed="false" disabled>Proyeksi</button></div>
       <h1>Rempang 3D</h1>
       <p id="hint">Seret untuk memutar. Ketuk rumah untuk mendekat.</p>
     </div>
@@ -100,6 +109,7 @@ body.intro .modes,body.intro .play,body.intro details.dims{display:none}
         <dt>Menara air</dt><dd>2,6 m</dd>
       <dt>Tinggi tapak rumah</dt><dd>14–30 m di atas laut (perkiraan)</dd>
       </dl>
+      <small class="pro"><b>Proyeksi:</b> gambaran jika rencana berhasil, kira-kira 10 tahun lagi. Bukan dokumen resmi. Batas zona, kaveling, dan letak rumah zona 3 dibaca dari peta rencana BP Batam (9 Januari 2026). Bentuk bangunan, kebun, dermaga pancing, menara pandang, keramba, dan tampungan air adalah usulan ilustrasi.</small>
       <small>Letak jalan, garis pantai, dan pulau mengikuti peta OpenStreetMap (© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>), bukan peta resmi atau hasil ukur. Dari 503 rumah, 491 letaknya dibaca dari foto udara dan foto drone; 12 lainnya diisi mengikuti jalan. Ketinggian lahan hanya perkiraan. Ukuran rumah estimasi dari foto dan cuplikan video, bukan gambar kerja. Pembagian ruang disimpulkan dari cuplikan video dan letak pintu-jendela; perabot interiornya usulan desain minimalis modern, bukan kondisi rumah saat ini.</small>
     </details>
   </div>
@@ -131,9 +141,19 @@ body.intro #kompas{display:none}
 </style>
 <div id="kompas" role="img" aria-label="Kompas: panah menunjuk utara"><svg viewBox="-23 -23 46 46"><g id="jarum"><path d="M0-17 5.5 0H-5.5Z" fill="#ff5a45"/><path d="M0 17 5.5 0H-5.5Z" fill="#dfe6ec"/></g></svg></div>
 <div class="dock">
+  <div class="pro" id="ketProyeksi"><span>Gambaran jika rencana berhasil. Bukan dokumen resmi.</span><button type="button" id="tblLabel">Sembunyikan label</button></div>
   <div id="pick" role="status" aria-live="polite">&nbsp;</div>
   <button type="button" id="skip">Lewati animasi</button>
   <div class="bar" id="barKaw" role="group" aria-label="Sudut pandang kawasan">
+    <button type="button" class="pro" data-go="kpro" aria-pressed="false">Seluruh proyeksi</button>
+    <button type="button" class="pro" data-go="kprumah" aria-pressed="false">Rumah baru</button>
+    <button type="button" class="pro" data-go="kpnelayan" aria-pressed="false">Kampung nelayan</button>
+    <button type="button" class="pro" data-go="kpwisata" aria-pressed="false">Wisata laut</button>
+    <button type="button" class="pro" data-go="kpkeramba" aria-pressed="false">Keramba</button>
+    <button type="button" class="pro" data-go="kpkebun" aria-pressed="false">Kebun</button>
+    <button type="button" class="pro" data-go="kpproduksi" aria-pressed="false">Rumah produksi</button>
+    <button type="button" class="pro" data-go="kpair" aria-pressed="false">Tampungan air</button>
+    <button type="button" class="pro" data-go="kpmasjid" aria-pressed="false">Masjid</button>
     <button type="button" data-go="kfoto" aria-pressed="true">Seperti foto udara</button>
     <button type="button" data-go="kpeta" aria-pressed="false">Peta dari atas</button>
     <button type="button" data-go="ksemua" aria-pressed="false">Seluruh kawasan</button>
