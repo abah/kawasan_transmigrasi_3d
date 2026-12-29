@@ -329,7 +329,7 @@ const t1 = tx > tz ? a + (b - a) * tx + (d - b) * tz : a + (d - c) * tx + (c - a
   const lods = [];
   function makeLOD(near, far, list, matrixOf, radius, cap, name, tintOf, mid) {   // mid: tingkat detail tengah (opsional)
     const L = { near: [], far: null, key: '', hidden: -1, list, radius, cap }, tmp = new THREE.Color();
-    const mk = (geo, material, n, nm) => { const m = new THREE.InstancedMesh(geo, material, n); m.count = 0; m.name = nm; m.receiveShadow = true; m.userData.ids = []; m.frustumCulled = false; group.add(m); return m; };
+    const mk = (geo, material, n, nm) => { const m = new THREE.InstancedMesh(geo, material, n); m.setColorAt(0, new THREE.Color(1, 1, 1)); m.instanceColor.array.fill(1); m.count = 0; m.name = nm; m.receiveShadow = true; m.userData.ids = []; m.frustumCulled = false; group.add(m); return m; };
     L.far = mk(far.geometry, far.material, list.length, name + ' jauh'); L.near = near.map(p => mk(p.geometry, p.material, cap, name)); if (mid) L.mid = mk(mid.geometry, mid.material, mid.cap, name + ' sedang');
     const fill = (m, ids) => { m.count = ids.length; m.userData.ids = ids; ids.forEach((id, k) => { m.setMatrixAt(k, matrixOf(list[id], id)); if (tintOf) m.setColorAt(k, tmp.setScalar(tintOf(list[id]))); }); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.boundingSphere = null; };
     L.update = (p, force) => {

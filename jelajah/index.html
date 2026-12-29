@@ -29,7 +29,7 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--gold);outline
 </style>
 <script>
 // Pemuat bertahap: hanya versi yang dipilih yang diunduh; sisanya menyusul sesudah peta tampil.
-var rempang=(()=>{const V={"rumah.glb.gz": "b9235478", "pohon.glb.gz": "f57a6fef", "halaman.glb.gz": "d44c615b", "kawasan-progresif.glb.gz": "c21438a3", "tanah-progresif.webp": "9f8be3b4", "kawasan-eksisting.glb.gz": "db76b58c", "tanah-eksisting.webp": "9b05d429", "patriot.glb.gz": "a7c8bf1c", "data-progresif.js": "fee073f6", "data-eksisting.js": "1b87adca", "aplikasi.js": "d469c956", "sampul-eksisting-datar.webp": "059304f3", "sampul-eksisting-tegak.webp": "a53cf681", "sampul-progresif-datar.webp": "9200cadf", "sampul-progresif-tegak.webp": "fb9651af", "data-proyeksi.js": "e5a1f007", "proyeksi.glb.gz": "3c8bbfbf"},U={"rumah": 624501, "pohon": 402952, "halaman": 1423720, "kawasan-progresif": 1170317, "kawasan-eksisting": 1453369, "patriot": 514513, "proyeksi": 133108};
+var rempang=(()=>{const V={"rumah.glb.gz": "b9235478", "pohon.glb.gz": "f57a6fef", "halaman.glb.gz": "d44c615b", "kawasan-progresif.glb.gz": "c21438a3", "tanah-progresif.webp": "9f8be3b4", "kawasan-eksisting.glb.gz": "db76b58c", "tanah-eksisting.webp": "9b05d429", "patriot.glb.gz": "a7c8bf1c", "data-progresif.js": "fee073f6", "data-eksisting.js": "1b87adca", "aplikasi.js": "a9fdcea0", "sampul-eksisting-datar.webp": "059304f3", "sampul-eksisting-tegak.webp": "a53cf681", "sampul-progresif-datar.webp": "9200cadf", "sampul-progresif-tegak.webp": "fb9651af", "data-proyeksi.js": "e5a1f007", "proyeksi.glb.gz": "3c8bbfbf"},U={"rumah": 624501, "pohon": 402952, "halaman": 1423720, "kawasan-progresif": 1170317, "kawasan-eksisting": 1453369, "patriot": 514513, "proyeksi": 133108};
 const par=(()=>{let h=location.hash.slice(1);if(!h)try{const[t,v]=JSON.parse(sessionStorage.getItem("rempang-pilih")||"[0]");Date.now()-t<15000&&(h=v)}catch{}return new URLSearchParams(h)})(),ingat=v=>{try{sessionStorage.setItem("rempang-pilih",JSON.stringify([Date.now(),v]))}catch{}},pilih=par.get("versi"),versi=["eksisting","progresif","proyeksi"].includes(pilih)?pilih:"eksisting",dasar=versi==="proyeksi"?"progresif":versi;
 const alamat=n=>n+(V[n]?"?v="+V[n]:""),utama=["kawasan-"+dasar,"rumah","pohon"].concat(versi==="proyeksi"?["proyeksi"]:[]),dapat={},janji={};let siap,sudah=0;
 const total=utama.reduce((a,n)=>a+U[n],0);
@@ -44,6 +44,7 @@ for(const n of["data-"+versi+".js","aplikasi.js"]){const l=document.createElemen
 const hasil={versi,dasar,par,ingat,alamat,muat,tampil,siap,boleh:false,jalankan(){tulis();document.body.classList.add("v-"+versi);const t=document.getElementById("status");t&&t.classList.add(versi);for(const n of["data-"+versi+".js","aplikasi.js"]){const e=document.createElement("script");e.async=false;e.src=alamat(n);e.onerror=()=>{sudah=1;document.getElementById("statusText").textContent="Halaman gagal dimuat. Periksa sambungan internet, lalu muat ulang."};document.body.append(e)}}};return hasil})();
 </script>
 <style>
+#beranda{display:inline-flex;align-items:center;min-height:34px;padding:0 11px;margin-right:9px;border-radius:8px;background:#102c34;color:#fff;text-decoration:none;text-transform:none;font:650 13px/1 var(--body,system-ui)}
 .pro{display:none!important}body.v-proyeksi .bar .pro{display:block!important}body.v-proyeksi #barKaw>[data-go]:not(.pro):not([data-go=kfoto]):not([data-go=kpeta]):not([data-go=ksore]):not([data-go=ksek]):not([data-go=kderm]):not([data-go=foto]){display:none}body.v-proyeksi small.pro{display:block!important;margin-bottom:8px}
 body.v-proyeksi #ketProyeksi{display:flex!important;align-items:center;gap:10px;background:#102c34ed;color:#fff;border-radius:10px;padding:7px 8px 7px 12px;font-size:12.5px;line-height:1.35;max-width:100%}
 #ketProyeksi button{flex:none;border:0;border-radius:7px;background:#d6f59f;color:#102c34;font-weight:650;font-size:12px;padding:0 10px;min-height:34px;cursor:pointer}
@@ -92,7 +93,7 @@ body.intro .modes,body.intro .play,body.intro details.dims{display:none}
 <button id="eksisting" aria-pressed="true" disabled>Eksisting</button>
 <button id="progresif" aria-pressed="false" disabled>Progresif</button>
 <button id="proyeksi" aria-pressed="false" disabled>Proyeksi</button></div>
-      <h1>Rempang 3D</h1>
+      <h1><a id="beranda" href="../">&lsaquo; Beranda</a>Rempang 3D</h1>
       <p id="hint">Seret untuk memutar. Ketuk rumah untuk mendekat.</p>
     </div>
     <details class="dims">
@@ -313,4 +314,4 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 
---><script>rempang.jalankan()</script></body></html>
+--><script>{const b=document.getElementById("beranda");if(b&&rempang.versi==="eksisting")b.href="../#eksisting"}rempang.jalankan()</script></body></html>

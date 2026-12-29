@@ -58,6 +58,13 @@ details.dims[open] summary::after{content:" ▴"}
 .versi button[aria-pressed="true"]{background:var(--gold);color:#1c1600}
 .vket{margin:0;align-self:flex-start;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;font-size:12px;color:var(--muted);max-width:min(300px,72vw)}
 .play{align-self:flex-start;pointer-events:auto;border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 16px;min-height:38px;cursor:pointer;font-weight:600;font-size:14px}
+.pintu{align-self:flex-start;display:flex;gap:2px;background:#102c34;border-radius:12px;padding:4px;pointer-events:auto;box-shadow:0 2px 10px #0003}
+.pintu a{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 14px;border-radius:9px;color:#fff;text-decoration:none;font-weight:650;font-size:14.5px;white-space:nowrap}
+.pintu a+a{border-left:1px solid #ffffff2e;border-radius:0 9px 9px 0}
+.pintu a:hover,.pintu a:focus-visible{background:#1d4753}
+.pintu svg{width:21px;height:21px;fill:none;stroke:#d6f59f;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.versi a{display:flex;align-items:center;border-radius:999px;padding:8px 14px;height:38px;box-sizing:border-box;font-weight:600;font-size:14px;color:inherit;text-decoration:none}
+.versi a:hover{background:#8093a335}
 body.intro .modes,body.intro .vket,body.intro .play,body.intro details.dims{display:none}
 </style>
 <div class="head">
@@ -83,6 +90,10 @@ body.intro .modes,body.intro .vket,body.intro .play,body.intro details.dims{disp
       <small>Letak jalan, garis pantai, dan pulau mengikuti peta OpenStreetMap (© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>), bukan peta resmi atau hasil ukur. Versi Progresif memperlihatkan usulan penataan: rumput dan tanah bersih. Beberapa bangunan digeser sedikit agar tidak mengenai jalan. Versi Eksisting memakai warna tanah dari foto udara. Dari 503 rumah, 491 letaknya dibaca dari foto udara dan foto drone; 12 lainnya diisi mengikuti jalan. Ketinggian lahan hanya perkiraan. Ukuran rumah estimasi dari foto dan cuplikan video, bukan gambar kerja. Pembagian ruang disimpulkan dari cuplikan video dan letak pintu-jendela; perabot interiornya usulan desain minimalis modern, bukan kondisi rumah saat ini.</small>
     </details>
   </div>
+  <nav class="pintu" aria-label="Jelajahi kawasan">
+    <a id="keDrone" href="jelajah/#versi=progresif&amp;mulai=drone"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M6 18L18 6"/><circle cx="6" cy="6" r="4"/><circle cx="18" cy="6" r="4"/><circle cx="6" cy="18" r="4"/><circle cx="18" cy="18" r="4"/></svg>Terbang drone</a>
+    <a id="keJalan" href="jelajah/#versi=progresif&amp;mulai=walk"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="14" cy="4" r="2"/><path d="M5 12l2-3 5-2 4 5 4 1M12 7l-2 7 5 3 1 5M10 14l-2 5-4 2"/></svg>Jalan kaki</a>
+  </nav>
   <div class="modes" role="group" aria-label="Mode tampilan">
     <button type="button" id="modeKaw" aria-pressed="true">Kawasan</button>
     <button type="button" id="modeExt" aria-pressed="false">Eksterior</button>
@@ -91,6 +102,7 @@ body.intro .modes,body.intro .vket,body.intro .play,body.intro details.dims{disp
   <div class="modes versi" role="group" aria-label="Versi tampilan">
     <button type="button" id="vPro" aria-pressed="true">Progresif</button>
     <button type="button" id="vEks" aria-pressed="false">Eksisting</button>
+    <a id="keProyeksi" href="jelajah/#versi=proyeksi">Proyeksi</a>
   </div>
   <p id="vKet" class="vket"></p>
   <button type="button" id="play" class="play">▶ Masuk ke rumah terpilih</button>
@@ -186,6 +198,7 @@ const $ = id => document.getElementById(id);
 // versi: alamat tanpa tanda = Progresif, #eksisting = Eksisting. Pandangan dibawa saat berganti versi.
 const EKS = location.hash === '#eksisting', DIR = EKS ? './eksisting/' : './';
 $('vPro').setAttribute('aria-pressed', String(!EKS)); $('vEks').setAttribute('aria-pressed', String(EKS));
+if (EKS) for (const id of ['keDrone', 'keJalan']) $(id).href = $(id).href.replace('versi=progresif', 'versi=eksisting');
 $('vKet').textContent = EKS ? 'Tanah menurut foto udara saat lahan masih dikerjakan.' : 'Gambaran usulan kawasan yang tertata, bukan kondisi lapangan.';
 const stage = $('stage'), statusBox = $('status'), statusText = $('statusText'), pick = $('pick'), hint = $('hint');
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
